@@ -2,8 +2,15 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Afterlance">
+<meta name="theme-color" content="#04070d">
 <title>Afterlance · v47 Mobile</title>
 <style>
 *{box-sizing:border-box}
@@ -181,8 +188,11 @@ kbd{display:inline-block;border:.1em solid #8a7140;border-bottom-width:.2em;bord
 .aura{width:1.4em;height:1.4em;border-radius:50%;border:.12em solid #0008;cursor:pointer;padding:0}
 .aura.on{border-color:#fff;box-shadow:0 0 .4em #fff8}
 </style>
+<style>#rotateHint{display:none;position:fixed;inset:0;z-index:99;background:#04070d;color:#f3d796;font:800 20px system-ui,sans-serif;place-items:center;text-align:center;padding:24px}
+@media (orientation:portrait) and (max-width:900px){html.mobile #rotateHint{display:grid}}</style>
 </head>
 <body>
+<div id="rotateHint"><div>📱↻<br><br>휴대폰을 가로로 돌려 주세요</div></div>
 <div id="stage">
  <canvas id="arena" width="1280" height="720"></canvas>
 
@@ -3182,4 +3192,5 @@ startMenu();
 requestAnimationFrame(frame);
 </script>
 </body>
+<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </html>
