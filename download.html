@@ -83,7 +83,14 @@ b{color:#fff}
 const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 if(ios){document.getElementById('ios').hidden=false;document.getElementById('other').hidden=true;}
 else{const h=document.getElementById('iosHow');h.parentNode.insertBefore(h,null);}
-if(!ios){fetch('./Afterlance_v50_install_fixed.apk',{method:'HEAD',cache:'no-store'}).then(r=>{if(r.ok && !/text\/html/i.test(r.headers.get('content-type')||'')){document.getElementById('apk50').hidden=false;document.getElementById('apkStatus').textContent='v50 APK 설치 파일과 v50 웹 앱을 모두 사용할 수 있습니다. 이전 v47 APK는 별도로 제공됩니다.';}}).catch(()=>{});}
+if(!ios){
+ const name='Afterlance_v50_install_fixed.apk';
+ function showApk(url){const a=document.getElementById('apk50');a.href=url;a.hidden=false;document.getElementById('apkStatus').textContent='v50 APK 설치 파일과 v50 웹 앱을 모두 사용할 수 있습니다. 이전 v47 APK는 별도로 제공됩니다.';}
+ (async()=>{
+  try{const r=await fetch('./'+name,{method:'HEAD',cache:'no-store'});if(r.ok&&!/text\/html/i.test(r.headers.get('content-type')||'')){showApk('./'+name);return;}}catch(e){}
+  try{const r=await fetch('https://api.github.com/repos/juhyeong77777-afk/Afterlance/releases/tags/v50',{cache:'no-store'});if(!r.ok)return;const release=await r.json();const asset=(release.assets||[]).find(a=>a.name===name&&a.state==='uploaded'&&a.size===81511645);if(asset)showApk('https://github.com/juhyeong77777-afk/Afterlance/releases/download/v50/'+name);}catch(e){}
+ })();
+}
 </script>
 </body>
 </html>
