@@ -17,6 +17,7 @@ main{width:100%;max-width:560px}
 .btn{display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;font-weight:800;font-size:18px;border-radius:14px;padding:16px 18px;margin:10px 0}
 .primary{background:linear-gradient(#f6dd9f,#d8b25c);color:#2a1d0a;box-shadow:0 6px 20px #d8b25c44}
 .secondary{background:#161a2a;color:#e9ecf4;border:1px solid #3a3f5c}
+.btn[hidden]{display:none}
 .btn small{font-weight:600;font-size:13px;opacity:.75}
 section{background:#10131fcc;border:1px solid #262b44;border-radius:14px;padding:16px 18px;margin-top:18px}
 h2{font-size:16px;margin:0 0 10px;color:#f3d796}
@@ -35,6 +36,7 @@ b{color:#fff}
   <a class="btn primary" href="./">▶ 게임 열기 <small>v50 · 홈 화면에 추가</small></a>
  </div>
  <div id="other">
+  <a id="apk50" class="btn primary" href="Afterlance_v50_install_fixed.apk" download hidden>⬇ 안드로이드 v50 APK 받기 <small>설치 수정본 · 약 78MB</small></a>
   <a class="btn primary" href="./">▶ 안드로이드 최신 버전 <small>v50 · 웹 앱 설치 가능</small></a>
   <a class="btn secondary" href="Afterlance.apk" download>⬇ 이전 안드로이드 APK <small>v47 · 약 81MB</small></a>
   <a class="btn secondary" href="./">▶ 웹에서 바로 플레이 <small>v50 · PC도 가능</small></a>
@@ -58,7 +60,7 @@ b{color:#fff}
    <li>오른쪽 위 메뉴(⋮)에서 <b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 선택합니다.</li>
    <li>홈 화면의 Afterlance 아이콘으로 실행합니다.</li>
   </ol>
-  <p class="note">최신 v50은 웹 앱(PWA) 방식입니다. 별도 APK 설치 없이 플레이할 수 있습니다. APK 다운로드는 이전 v47이며, v50 APK는 아직 배포되지 않았습니다.</p>
+  <p class="note" id="apkStatus">최신 v50은 웹 앱(PWA)으로 플레이할 수 있습니다. v50 APK 파일이 배포되면 다운로드 버튼이 자동으로 표시됩니다. 이전 v47 APK도 별도로 제공됩니다.</p>
  </section>
 
  <section>
@@ -81,6 +83,7 @@ b{color:#fff}
 const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 if(ios){document.getElementById('ios').hidden=false;document.getElementById('other').hidden=true;}
 else{const h=document.getElementById('iosHow');h.parentNode.insertBefore(h,null);}
+if(!ios){fetch('./Afterlance_v50_install_fixed.apk',{method:'HEAD',cache:'no-store'}).then(r=>{if(r.ok && !/text\/html/i.test(r.headers.get('content-type')||'')){document.getElementById('apk50').hidden=false;document.getElementById('apkStatus').textContent='v50 APK 설치 파일과 v50 웹 앱을 모두 사용할 수 있습니다. 이전 v47 APK는 별도로 제공됩니다.';}}).catch(()=>{});}
 </script>
 </body>
 </html>
