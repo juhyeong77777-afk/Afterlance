@@ -112,7 +112,7 @@ kbd{display:inline-block;border:.1em solid #8a7140;border-bottom-width:.2em;bord
 #touchSkills{--s:clamp(48px,15vh,68px);position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:calc(var(--s)*3.15);height:calc(var(--s)*3.30);pointer-events:none;touch-action:none}
 .touchSkill{width:var(--s);aspect-ratio:1;position:absolute;pointer-events:auto;overflow:hidden;border:2px solid #a89160;border-radius:50%;color:#fff;background:#111829e8;touch-action:none;padding:0;display:grid;place-items:center;box-shadow:0 3px 10px #0008;font-size:14px;font-weight:800}
 /* Four independently positioned hit targets: attack and three skill buttons. */
-.touchSkill[data-key="Q"]{right:0;bottom:0;width:calc(var(--s)*1.50);border-color:#d9bd76;background:#3c2a18e8}
+.touchSkill[data-key="Q"]{right:calc(var(--s)*.12);bottom:calc(var(--s)*.62);width:calc(var(--s)*1.50);border-color:#d9bd76;background:#3c2a18e8}
 .touchSkill[data-key="W"]{right:calc(var(--s)*1.68);bottom:calc(var(--s)*.10);border-color:#b8a77f}
 .touchSkill[data-key="E"]{right:calc(var(--s)*1.96);bottom:calc(var(--s)*1.34);border-color:#b8a77f}
 .touchSkill[data-key="R"]{right:calc(var(--s)*.86);bottom:calc(var(--s)*2.18);border-color:#b793ea}
@@ -2598,7 +2598,7 @@ function bindMobile(){
    if(k==='Q'){qDirection=null;}const aimed=needsAim(k);mobilePresses.set(e.pointerId,{k,aimed,x:e.clientX,y:e.clientY,target:null,dragged:false});b.classList.add('held');
    if(k==='E')keys.add('KeyE');if(aimed){aimSkill=k;ultimateAim=heroBound(toward(mobileCastAim(k),skillTargetRange(k)));}else queue(k,mobileCastAim(k));
   });
-  b.addEventListener('pointermove',e=>{const rec=mobilePresses.get(e.pointerId);if(!rec||!rec.aimed)return;const dx=e.clientX-rec.x,dy=e.clientY-rec.y,mag=Math.hypot(dx,dy);if(mag<4)return;const d=assistDir(aimFromDrag(dx,dy),k),rr=Math.max(24,b.getBoundingClientRect().width*.75);rec.dragged=true;rec.dir=d;
+  b.addEventListener('pointermove',e=>{const rec=mobilePresses.get(e.pointerId);if(!rec||!rec.aimed)return;const dx=e.clientX-rec.x,dy=e.clientY-rec.y,mag=Math.hypot(dx,dy);if(mag<(k==='Q'&&!rec.dragged?16:4))return;   // v46: Q는 손가락 흔들림(16px 미만)을 끌기로 보지 않음const d=assistDir(aimFromDrag(dx,dy),k),rr=Math.max(24,b.getBoundingClientRect().width*.75);rec.dragged=true;rec.dir=d;
    const range=skillTargetRange(k),fraction=groundTarget(k)?Math.min(1,mag/rr):1;rec.target=heroBound(pointAlong(d,range*fraction));ultimateAim=rec.target;aimSkill=k;
    if(k==='Q'){qDirection=d;mobileLastAim=null;b.style.setProperty('--qx',dx/mag*Math.min(mag,rr*.44)+'px');b.style.setProperty('--qy',dy/mag*Math.min(mag,rr*.44)+'px');}});
   function finish(e){const rec=mobilePresses.get(e.pointerId);if(!rec||rec.k!==k)return;mobilePresses.delete(e.pointerId);b.classList.remove('held');if(k==='E')keys.delete('KeyE');if(k==='Q'){b.style.removeProperty('--qx');b.style.removeProperty('--qy');}
