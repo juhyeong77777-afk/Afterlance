@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Afterlance · v45 Mobile</title>
+<title>Afterlance · v46 Mobile</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#04070d;color:#e9ecf4;overflow:hidden;user-select:none;-webkit-user-select:none}
@@ -236,7 +236,7 @@ kbd{display:inline-block;border:.1em solid #8a7140;border-bottom-width:.2em;bord
  <div id="mobileControls" hidden aria-label="모바일 조작">
   <div id="stick" role="group" aria-label="이동 조이스틱"><div id="stickKnob"></div><span id="stickLabel">이동</span></div>
   <div id="touchSkills" aria-label="스킬"><button type="button" class="touchSkill" data-key="W" aria-label="W 스킬"><span class="touchIcon"></span><span class="touchShade"></span><span class="touchNum"></span><span class="touchKey">W</span></button><button type="button" class="touchSkill" data-key="E" aria-label="E 스킬"><span class="touchIcon"></span><span class="touchShade"></span><span class="touchNum"></span><span class="touchKey">E</span></button><button type="button" class="touchSkill" data-key="R" aria-label="R 스킬"><span class="touchIcon"></span><span class="touchShade"></span><span class="touchNum"></span><span class="touchKey">R</span></button><button type="button" class="touchSkill" data-key="Q" aria-label="Q 스킬"><span class="touchIcon"></span><span class="touchShade"></span><span class="touchNum"></span><span class="touchKey">Q</span></button></div>
-  <button id="aimReset" type="button" aria-label="조준 해제">조준 해제</button><span id="mobileHint">Q 터치/홀드: 공격 · Q 드래그: 방향 조준 · R 드래그 조준</span>
+  <button id="aimReset" type="button" aria-label="조준 해제">조준 해제</button><span id="mobileHint">Q 탭: 이동 방향 공격 · Q 드래그: 방향 조준 · R 드래그 조준</span>
  </div>
  <button id="mobilePause" type="button" hidden aria-label="일시정지">Ⅱ</button>
  <aside id="panel"><h1 id="title"></h1><h2 id="sub"></h2><p id="copy"></p><div id="choices"></div></aside>
@@ -676,13 +676,18 @@ const TUTORIAL_KEY='afterlance.tutorial.v1';
 function tutorialDone(){try{return localStorage.getItem(TUTORIAL_KEY)==='1'}catch(e){return true}}
 function markTutorialDone(){try{localStorage.setItem(TUTORIAL_KEY,'1')}catch(e){}}
 const HINTS_PC=[[.5,'<kbd>우클릭</kbd> 이동 · <kbd>S</kbd> 정지'],[3,'<kbd>Q</kbd> / <kbd>좌클릭</kbd> 커서 방향으로 공격'],[7,'<kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> 영웅 스킬 — 선택 화면에서 효과 확인'],[11,'바닥에 차오르는 원 = 곧 공격이 떨어진다. 원 밖으로!'],[16,'금빛 오라 = 엘리트. 잡으면 골드를 많이 준다']];
-const HINTS_MOBILE=[[.5,'왼쪽 조이스틱으로 이동'],[3,'Q 버튼 탭: 공격 · 드래그: 방향 조준'],[7,'W·E·R 버튼: 영웅 스킬'],[11,'바닥에 차오르는 원 = 곧 공격. 원 밖으로!'],[16,'금빛 오라 = 엘리트. 잡으면 골드를 많이 준다']];
+const HINTS_MOBILE=[[.5,'왼쪽 조이스틱으로 이동'],[3,'Q 탭/누르기: 이동 방향 공격 · 드래그: 방향 조준'],[7,'W·E·R 버튼: 영웅 스킬'],[11,'바닥에 차오르는 원 = 곧 공격. 원 밖으로!'],[16,'금빛 오라 = 엘리트. 잡으면 골드를 많이 준다']];
 function hintText(){if(!hero||state!=='play'||chapter!==1||round!==1||bossPhase||daily||tutorialDone())return '';const t=ROUND_TIME-remaining;let cur='';for(const [at,txt] of (mobileMode?HINTS_MOBILE:HINTS_PC))if(t>=at)cur=txt;return cur;}
 function pause(){menu('pause','일시정지','PAUSED',`${round} / ${ROUNDS} 단계`,[btn('계속하기',resume),btn(SkillAudio.muted?'효과음 켜기':'효과음 끄기',()=>{SkillAudio.toggle();pause()}),btn('그만하기',()=>menu('quit','전투를 그만할까요?','QUIT','현재 진행 중인 전투는 저장되지 않습니다.',[btn('계속하기',resume),btn('메인 화면으로',()=>{endDaily();hero=null;pickBack=null;startMenu()})]))])}
 
 
 // ───────── 판정 ─────────
+// v46 모바일 전용: 자동 조준이 없어 맞히기 어려운 영웅의 Q 판정 보정 (proj=투사체 판정 반지름, beam=광선 폭, melee=근접 사거리·각도)
+const MOBILE_Q_HELP={A02:{proj:1.8},R02:{proj:1.8},R01:{proj:1.5},T01:{proj:1.35},A03:{proj:1.4},R03:{proj:1.5,beam:1.4,melee:1.15},N04:{proj:1.5,melee:1.15},N02:{proj:1.5,beam:1.4},M01:{beam:1.6,proj:1.5},T03:{beam:1.6,proj:1.6},N01:{beam:1.4,proj:1.4},
+ F01:{melee:1.2},F02:{melee:1.2},T02:{melee:1.2},A01:{melee:1.15},F03:{melee:1.1},N03:{melee:1.15},N05:{melee:1.1}};
+function qHelp(kind){if(!mobileMode||curSkill!=='Q'||!hero)return 1;const h=MOBILE_Q_HELP[hero.id];return h&&h[kind]||1;}
 function beamHits(x,y,ux,uy,range,width){
+ width*=qHelp('beam');
  const out=[];
  for(const m of mobs){
   if(m.dead)continue;
@@ -736,7 +741,7 @@ function spark(x,y,z,color,n,speed=180){
 
 // ───────── 스킬 (모두 update 안에서만 실행, 대상 지점 t를 받는다) ─────────
 const Q_BALANCE=.80;
-const qPlatformScale=()=>mobileMode?(hero.id==='R02'?.90:Q_BALANCE):1;
+const qPlatformScale=()=>1;   // v46: 모바일도 PC와 같은 Q 피해
 let qCastActive=false;
 const qDamage=()=>Math.max(1,Math.round((Q.base+hero.power)*(1+.12*lv("sharp"))*qPlatformScale()));
 function laser(x,y,tx,ty,dmg,color,main){
@@ -787,7 +792,7 @@ function zerW(){
 }
 // 영웅이 맞는 모든 피해(적 접촉·구체)는 여기로: 이번 프레임에 보호막이 유효하면 한 번 막는다
 // 피해 배율: 보스(또는 보스전 중 출처 없는 피해)는 v44 챕터 배율, 일반 적은 FOE 배율, 출처 없는 환경 위험은 FOE_CH만
-function foeDmgMul(src){if(src&&src.type==='env')return FOE_CH[chapter].dmg;const mob=mobileMode?.9:1;   // 모바일: 정밀 조작이 어려운 만큼 적·보스 피해 −10%
+function foeDmgMul(src){if(src&&src.type==='env')return FOE_CH[chapter].dmg;const mob=1;   // v46: 모바일도 PC와 같은 적·보스 피해
  if(src?src.type==='boss':bossPhase)return diff().dmg*.88*(src?mob:1);return src?FOE.dmg*FOE_CH[chapter].dmg*mob:FOE_CH[chapter].dmg;}
 function hitHero(amount,src=null){
  amount*=foeDmgMul(src)*(dailyMod('glass')?1.3:1);
@@ -901,6 +906,7 @@ function cdOf(k){
  return k==='w'?b*g:k==='e'?b/(1+.15*hero.eHaste)*g:b/(1+.18*hero.rHaste)*g;
 }
 function mobileAttackFactor(){
+ return 1;   // v46: 모바일도 PC와 같은 공격속도
  if(!mobileMode)return 1;
  if(['F01','F02','F03','A01','T02'].includes(hero.id)||(hero.id==='R03'&&hero.k.wpn>=3))return 1.65;
  return hero.id==='R02'?1.2:1.40;
@@ -942,6 +948,7 @@ function status(m,o,fx,fy){
 }
 function inArea(x,y,r){return mobs.filter(m=>!m.dead&&Math.hypot(m.x-x,m.y-y)<r+m.r)}
 function inCone(x,y,a,range,half){
+ {const f=qHelp('melee');range*=f;half*=f;}
  return mobs.filter(m=>{if(m.dead)return false;const dx=m.x-x,dy=m.y-y,d=Math.hypot(dx,dy);if(d>range+m.r)return false;
   if(d<m.r+hero.r)return true;let da=Math.atan2(dy,dx)-a;da=Math.atan2(Math.sin(da),Math.cos(da));return Math.abs(da)<=half+Math.asin(Math.min(1,m.r/d))})
 }
@@ -957,6 +964,7 @@ function sweptHits(x,y,ux,uy,len,rad){   // 움직이는 원(반지름 rad)이 �
 function shoot(o){   // 영웅 투사체
  const s={r:6,pierce:false,hit:new Set(),color:'#ffffff',kind:'bolt',z:22,mul:dmgMul(),skill:curSkill,...o};
  if(s.mul==null)s.mul=dmgMul();   // 배율은 발사 순간 값
+ if(s.skill==='Q'){const f=qHelp('proj');if(f!==1)s.hr=s.r*f;}
  s.left=s.range;s.vx=Math.cos(s.a)*s.speed;s.vy=Math.sin(s.a)*s.speed;shots.push(s);return s;
 }
 function updateShots(dt){
@@ -970,7 +978,7 @@ function updateShots(dt){
    const lo=hero.r,hx=WORLD.w-hero.r,hy=WORLD.h-hero.r;
    if(nx<lo||nx>hx||ny<lo||ny>hy){const c=clipSeg(s.x,s.y,nx,ny,-hero.r);const f=c?c[1]:0;nx=s.x+(nx-s.x)*f;ny=s.y+(ny-s.y)*f;turn=true}
   }
-  const seg=Math.hypot(nx-s.x,ny-s.y),hits=s.visualOnly?[]:(['holyWave','varkSlash','varkUlt'].includes(s.kind)?beamHits(s.x,s.y,ux,uy,seg,s.r):sweptHits(s.x,s.y,ux,uy,seg,s.r)).filter(h=>!s.hit.has(h.m));
+  const seg=Math.hypot(nx-s.x,ny-s.y),hits=s.visualOnly?[]:(['holyWave','varkSlash','varkUlt'].includes(s.kind)?beamHits(s.x,s.y,ux,uy,seg,s.hr||s.r):sweptHits(s.x,s.y,ux,uy,seg,s.hr||s.r)).filter(h=>!s.hit.has(h.m));
   for(const h of hits){
    s.hit.add(h.m);
    withSkill(s.skill,()=>{if(s.onHit)s.onHit(h.m,s);else hitM(h.m,s.dmg,{mul:s.mul,color:s.color,fx:s.x,fy:s.y,...(s.st||{})});});
@@ -1466,8 +1474,8 @@ function update(dt){
   if(j.t<=0){hero.jump=null;const q=heroBound(hero);hero.x=q.x;hero.y=q.y;if(j.onLand)withSkill(j.skill,j.onLand)}}
  // 우클릭 이동(또는 스킬 연속 이동) → (예고가 끝났으면) R 발사·반동 → 도착 정리
  const px=hero.x,py=hero.y,slow=casting?.35:1;let arrived=false,mot=null,wsp=0;   // wsp: 이번 프레임 실제 걷기 속도
- if(hero.id==='N01'&&!(hero.k.chronoHaste>0)&&(keys.has('KeyQ')||leftDown||queuedQ))moveTo=null;
- const still=(hero.id==='N01'&&!(hero.k.chronoHaste>0)&&(keys.has('KeyQ')||leftDown||queuedQ))||ccStops()||(!isZer()&&(hero.rootT>0||!!hero.jump));
+ if(hero.id==='N01'&&!(hero.k.chronoHaste>0)&&(keys.has('KeyQ')||leftDown||queuedQ||mobileMode&&qHeld()))moveTo=null;
+ const still=(hero.id==='N01'&&!(hero.k.chronoHaste>0)&&(keys.has('KeyQ')||leftDown||queuedQ||mobileMode&&qHeld()))||ccStops()||(!isZer()&&(hero.rootT>0||!!hero.jump));
  if(!isZer()&&!still)mot=skillMotion(dt);
  if(hero.cc?.kind==='charm'){const p=hero.cc.source;if(p&&!p.dead){const d=Math.hypot(p.x-hero.x,p.y-hero.y)||1;const v=Math.min(185*dt,Math.max(0,d-40));hero.x+=(p.x-hero.x)*v/d;hero.y+=(p.y-hero.y)*v/d;}}else if(mot){hero.x+=mot.dx;hero.y+=mot.dy}
  else if(mobileMode&&mobileStick.amount>0&&!still){
@@ -1480,7 +1488,7 @@ function update(dt){
  }
  const p=heroBound(hero),phasing=hero.id==='N03'&&hero.k.phaseT>0;const safe=phasing?p:phaseWallResolve(p,{x:px,y:py},hero.r);hero.x=safe.x;hero.y=safe.y;
  const mvx=hero.x-px,mvy=hero.y-py;
- if(hero.id==='N01'){const held=keys.has('KeyQ')||leftDown;if(hero.k.chronoChannel&&!held)hero.k.chronoChannel=0;if(hero.k.chronoChannel){hero.k.chronoBeamCharge=Math.min(2.5,(hero.k.chronoBeamCharge||0)+dt);hero.k.chronoBeamTick=(hero.k.chronoBeamTick||0)-dt;if(hero.k.chronoBeamTick<=0){hero.k.chronoBeamTick=.12;const aim=liveAim(),a=aimAng(aim),len=900+100*lv('sig1'),ramp=hero.k.chronoBeamCharge;const hits=beamHits(hero.x,hero.y,Math.cos(a),Math.sin(a),len,16);withSkill('Q',()=>{for(const h of hits)hitM(h.m,3+ramp*2,{color:'#c8a1ff',slow:[Math.min(.72,.22+ramp*.16),.32],fx:hero.x,fy:hero.y});});beams.push({x:hero.x,y:hero.y,u:hero.x+Math.cos(a)*len,v:hero.y+Math.sin(a)*len,z1:20,z2:18,w:18+8*ramp,color:'#c8a1ff',t:.15,max:.15})}}const hist=hero.k.chronoHistory||(hero.k.chronoHistory=[]);hist.push({t:clock,x:hero.x,y:hero.y,hp:hero.hp});while(hist.length&&hist[0].t<clock-3.5)hist.shift()}
+ if(hero.id==='N01'){const held=keys.has('KeyQ')||leftDown||mobileMode&&qHeld();if(hero.k.chronoChannel&&!held)hero.k.chronoChannel=0;if(hero.k.chronoChannel){hero.k.chronoBeamCharge=Math.min(2.5,(hero.k.chronoBeamCharge||0)+dt);hero.k.chronoBeamTick=(hero.k.chronoBeamTick||0)-dt;if(hero.k.chronoBeamTick<=0){hero.k.chronoBeamTick=.12;const aim=liveAim(),a=aimAng(aim),len=900+100*lv('sig1'),ramp=hero.k.chronoBeamCharge;const hits=beamHits(hero.x,hero.y,Math.cos(a),Math.sin(a),len,16);withSkill('Q',()=>{for(const h of hits)hitM(h.m,3+ramp*2,{color:'#c8a1ff',slow:[Math.min(.72,.22+ramp*.16),.32],fx:hero.x,fy:hero.y});});beams.push({x:hero.x,y:hero.y,u:hero.x+Math.cos(a)*len,v:hero.y+Math.sin(a)*len,z1:20,z2:18,w:18+8*ramp,color:'#c8a1ff',t:.15,max:.15})}}const hist=hero.k.chronoHistory||(hero.k.chronoHistory=[]);hist.push({t:clock,x:hero.x,y:hero.y,hp:hero.hp});while(hist.length&&hist[0].t<clock-3.5)hist.shift()}
  if(wsp>0&&Math.hypot(mvx,mvy)>.01){const n=Math.hypot(mvx,mvy);hero.k.lastMoveDir={x:mvx/n,y:mvy/n};}
  track(hero,px,py,dt);
  if(casting){hero.rCast-=dt;if(hero.rCast<=0){hero.rCast=0;withSkill('R',fireR)}}
@@ -1489,9 +1497,9 @@ function update(dt){
 
  // Q: 누른 순간 예약 → 누르고 있음 (R 예고 중인 프레임엔 못 쏨)
  if(hero.qCd<=0&&hero.rCast<=0&&!casting&&!ccLocks()&&!(hero.rootT>0)&&!hero.jump&&!hero.k.snipe&&!(hero.k.hook&&hero.k.hook.ph==='orbit')){
-  if(mobileMode&&mobileQBuffer&&clock<=mobileQBuffer.until){const p=mobileQBuffer.dir?pointAlong(mobileQBuffer.dir,skillTargetRange('Q')):mobileQBuffer.manual?mobileQBuffer.p:tapAim('Q');mobileQBuffer=null;castQ(p);}
+  if(mobileMode&&mobileQBuffer&&clock<=mobileQBuffer.until){const p=mobileQBuffer.dir?pointAlong(mobileQBuffer.dir,skillTargetRange('Q')):mobileQBuffer.manual?mobileQBuffer.p:qFacingAim();mobileQBuffer=null;castQ(p);}
   else if(queuedQ)castQ(queuedQ);
-
+  else if(mobileMode&&qHeld())mobileHoldFire();   // v46: Q를 누르고 있으면 쿨마다 연속 공격
  }
  if(mobileQBuffer&&clock>mobileQBuffer.until)mobileQBuffer=null;
  queuedQ=null;
@@ -2559,9 +2567,13 @@ function groundTarget(k){return k==='W'&&['R02','T03'].includes(hero.id)||k==='E
 function skillPreviewRadius(k){return k==='W'&&hero.id==='T03'?140:k==='W'&&hero.id==='R02'?100+20*lv('sig2'):k==='E'&&hero.id==='M03'?100:k==='R'?({M03:170,F02:155,A03:45}[hero.id]||0):0;}
 let aimSkill=null;
 function movementSkillAim(){let d=hero.k.lastMoveDir||{x:0,y:1};if(mobileMode&&mobileStick.amount>0)d=mobileDirection(mobileStick.x,mobileStick.y);else if(!mobileMode&&moveTo){const x=moveTo.x-hero.x,y=moveTo.y-hero.y,n=Math.hypot(x,y);if(n>1)d={x:x/n,y:y/n};}return pointAlong(d,({M01:E.range,F01:260,A01:220,A02:190,A03:350,R02:110})[hero.id]||160);}
-function mobileCastAim(k){if(k==='Q')return tapAim('Q');if(k==='E'&&['M01','R02','A01','F01','A03'].includes(hero.id)||k==='W'&&hero.id==='A02')return movementSkillAim();if(k==='W'&&hero.id==='T02')return tapAim('W');if(k==='R'&&groundR()&&!mobileLastAim)return tapAim('R');return mobileAim(k)}
+// v46: Q 탭은 적 자동 조준 없이 조이스틱(없으면 마지막 이동) 방향으로 공격
+function qFacingAim(){let d=hero.k.lastMoveDir;if(mobileStick.amount>0)d=mobileDirection(mobileStick.x,mobileStick.y);if(!d)d={x:Math.cos(hero.faceAng||0),y:Math.sin(hero.faceAng||0)};return pointAlong(assistDir(d,'Q'),qReach());}
+function mobileCastAim(k){if(k==='Q')return qFacingAim();if(k==='E'&&['M01','R02','A01','F01','A03'].includes(hero.id)||k==='W'&&hero.id==='A02')return movementSkillAim();if(k==='W'&&hero.id==='T02')return tapAim('W');if(k==='R'&&groundR()&&!mobileLastAim)return tapAim('R');return mobileAim(k)}
 function setArenaAim(e){const p=canvasPoint(e),w=toWorld(p.x-lastShake.x,p.y-lastShake.y);qDirection=null;mobileLastAim={p:{x:clamp(w.x,0,WORLD.w),y:clamp(w.y,0,WORLD.h)}};}
 function qHeld(){return [...mobilePresses.values()].some(v=>v.k==='Q')}
+function mobileHoldFire(){const rec=[...mobilePresses.values()].find(v=>v.k==='Q');if(!rec)return;rec.fired=true;mobileQBuffer=null;
+ castQ(rec.dragged&&rec.dir?pointAlong(rec.dir,skillTargetRange('Q')):mobileLastAim?mobileLastAim.p:qFacingAim());}
 function aimFromDrag(dx,dy){const r=cv.getBoundingClientRect(),sx=dx*SW/r.width,sy=dy*SH/r.height;
  const x=sx/(VIEW.fit*persp(hero.y)),y=sy/VIEW.ky,d=Math.hypot(x,y)||1;return{x:x/d,y:y/d};}
 function mobileClear(){
@@ -2591,7 +2603,8 @@ function bindMobile(){
    if(k==='Q'){qDirection=d;mobileLastAim=null;b.style.setProperty('--qx',dx/mag*Math.min(mag,rr*.44)+'px');b.style.setProperty('--qy',dy/mag*Math.min(mag,rr*.44)+'px');}});
   function finish(e){const rec=mobilePresses.get(e.pointerId);if(!rec||rec.k!==k)return;mobilePresses.delete(e.pointerId);b.classList.remove('held');if(k==='E')keys.delete('KeyE');if(k==='Q'){b.style.removeProperty('--qx');b.style.removeProperty('--qy');}
    if(rec.aimed){if(e.type==='pointerup'&&state==='play'){
-     if(k==='Q'){qDirection=rec.dragged?rec.dir:null;const manual=!rec.dragged&&mobileLastAim?mobileLastAim.p:null;queue(k,rec.dragged?pointAlong(rec.dir,skillTargetRange('Q')):manual||tapAim('Q'),!!manual);qDirection=null;mobileLastAim=null;}
+     if(k==='Q'&&rec.fired){qDirection=null;mobileLastAim=null;}
+     else if(k==='Q'){qDirection=rec.dragged?rec.dir:null;const manual=!rec.dragged&&mobileLastAim?mobileLastAim.p:null;queue(k,rec.dragged?pointAlong(rec.dir,skillTargetRange('Q')):manual||qFacingAim(),!!manual);qDirection=null;mobileLastAim=null;}
      else {const aim=rec.dragged?(groundTarget(k)?rec.target:heroBound(pointAlong(rec.dir,skillTargetRange(k)))):heroBound(toward(mobileLastAim?.p||tapAim(k),skillTargetRange(k)));queue(k,aim);mobileLastAim=null;}
     }if(aimSkill===k){ultimateAim=null;aimSkill=null;}}
    if(k==='Q')qDirection=null;
@@ -2617,7 +2630,7 @@ function startMenu(){
  `${ROUND_TIME}초씩 ${ROUNDS} 단계 · 3, 5, 7단계에 서로 다른 보스가 등장한다. 마지막 보스를 쓰러뜨려야 승리.
 라운드가 끝날 때마다 증강을 하나 고르고 상점에 들른다. 캐릭터마다 스킬이 다르다(선택 화면에서 확인).
 
-${mobileMode?`왼쪽 조이스틱: 이동 · Q 탭: 1회 공격 · Q 드래그 후 놓기: 독립 방향 조준
+${mobileMode?`왼쪽 조이스틱: 이동 · Q 탭: 이동 방향 공격(자동 조준 없음) · Q 누르고 있기: 연속 공격 · Q 드래그: 방향 조준
 전장 터치: 지정 조준 · 지정형 W/E/R: 조준 후 손을 떼면 1회 시전 · 자가/주변 스킬: 즉시 시전 · 조준 해제: 가까운 적 조준`:`<kbd>우클릭</kbd> 이동 · <kbd>S</kbd> 정지
 <kbd>Q</kbd> 또는 <kbd>좌클릭</kbd> 기본 공격 — 커서 방향, 누를 때마다 1회 공격
 <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> 캐릭터 스킬`}
