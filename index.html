@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Afterlance · v46 Mobile</title>
+<title>Afterlance · v47 Mobile</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#04070d;color:#e9ecf4;overflow:hidden;user-select:none;-webkit-user-select:none}
@@ -260,6 +260,11 @@ let ctx=cv.getContext('2d');   // 초상 그리기 때 잠깐 다른 캔버스�
 const SW=1280,SH=720,TAU=Math.PI*2;                       // 화면(캔버스 논리 해상도)
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),rand=(a,b)=>a+Math.random()*(b-a),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const ROUNDS=7,ROUND_TIME=22;
+// v47 무한 모드: 라운드가 끝없이 이어진다. 7라운드마다 대지→지옥→천국 순서로 바뀌고, 3·5·7번째 단계마다 그 땅의 보스. 라운드가 오를수록 적이 강해진다.
+let endless=false;
+const sr=()=>endless?((round-1)%7)+1:round;   // 단계 번호(1~7): 웨이브·목표·보스표 조회용
+const endlessHp=()=>endless?1+.05*Math.max(0,round-7):1,endlessDmg=()=>endless?1+.03*Math.max(0,round-7):1;
+function endlessChapter(){if(endless)chapter=1+Math.floor((round-1)/7)%3;}
 // Fixed challenge: previous hard baseline; WAVES still escalate across 7 stages.
 const PROGRESS_KEY='afterlance.progress.v1';
 function readProgress(){try{const p=JSON.parse(localStorage.getItem(PROGRESS_KEY)||'{}');return {cleared1:p.cleared1===true,cleared2:p.cleared2===true,cleared3:p.cleared3===true,best:p.best&&typeof p.best==='object'?p.best:{},wins:p.wins&&typeof p.wins==='object'?p.wins:{},runs:Number.isSafeInteger(p.runs)?Math.max(0,p.runs):0};}catch(e){return {cleared1:false,cleared2:false,cleared3:false,best:{},wins:{},runs:0}}}
@@ -274,7 +279,7 @@ function careerScreen(){const mastered=CHARS.filter(c=>careerRow(c.id).wins>0).l
 
 function saveProgress(){try{localStorage.setItem(PROGRESS_KEY,JSON.stringify(progress));progressSaved=true}catch(e){progressSaved=false}}
 function unlocked(n){return n===1||n===2&&progress.cleared1||n===3&&progress.cleared1&&progress.cleared2;}
-function chooseChapter(n){if(!unlocked(n)){toast(n===3?'지옥의 땅 최종 보스를 처치해야 합니다':'대지의 땅 최종 보스를 처치해야 합니다');return;}chapter=n;selectScreen()}
+function chooseChapter(n){endless=false;if(!unlocked(n)){toast(n===3?'지옥의 땅 최종 보스를 처치해야 합니다':'대지의 땅 최종 보스를 처치해야 합니다');return;}chapter=n;selectScreen()}
 // 오늘의 도전(데일리) 상태: null이면 일반 판
 let daily=null;function dailyMod(k){return !!(daily&&daily.active&&daily.mod===k)}
 // 적 생성 전용 난수: 데일리에선 날짜 시드, 평소엔 Math.random (다른 연출 난수와 분리)
@@ -292,7 +297,7 @@ const WAVES=[
  {gap:1.08,dbl:.175,brute:.27,dart:.26,caster:.19,casterMax:3,cap:11,lv:4.9},
  {gap:.96,dbl:.21,brute:.29,dart:.27,caster:.21,casterMax:3,cap:12,lv:5.8}
 ];
-const WAVE_FOCUS={2:{dart:.12},4:{caster:.12},6:{brute:.12}};const wave=()=>{const b=WAVES[round-1],f=WAVE_FOCUS[round]||{},v={...b,dart:b.dart+(f.dart||0),caster:b.caster+(f.caster||0),brute:b.brute+(f.brute||0)};const out=chapter===1?v:{...v,dbl:Math.min(.35,v.dbl+.06),cap:v.cap+2,lv:v.lv+1,casterMax:Math.min(3,v.casterMax+1)};return dailyMod('giant')?{...out,gap:out.gap*1.25}:out;};
+const WAVE_FOCUS={2:{dart:.12},4:{caster:.12},6:{brute:.12}};const wave=()=>{const b=WAVES[sr()-1],f=WAVE_FOCUS[sr()]||{},v={...b,dart:b.dart+(f.dart||0),caster:b.caster+(f.caster||0),brute:b.brute+(f.brute||0)};const out=chapter===1?v:{...v,dbl:Math.min(.35,v.dbl+.06),cap:v.cap+2,lv:v.lv+1,casterMax:Math.min(3,v.casterMax+1)};return dailyMod('giant')?{...out,gap:out.gap*1.25}:out;};
 const PICK_AT=11;
 const BOSSES={
  3:{name:'나무의 정령',theme:'#9fd57b',kind:'treeSpirit',hp:320,speed:85,r:29,h:62,fan:3,fan2:5,spread:.32,slamR:130,slamRange:220,slamWind:.85,fanWind:.75,slamDmg:22,rest:1.9,rest2:1.45},
@@ -306,7 +311,7 @@ const BOSS={x:640,y:140,push:8,dmg:20,deathT:1.5,...BOSSES[7]};
 const HERO={speed:250,radius:14,hp:100};
 // v45 일반 적 배율 (보스는 CHAPTERS 값 그대로). 숫자를 바꿔 난이도를 조절한다.
 const FOE={hp:2.3,dmg:1.1,size:1.35,coin:2,tell:.5};
-const HARD={hp:1.15,dmg:1.12};   // v47: 유물·시너지가 생긴 만큼 적·보스 체력 +15%, 피해 +12%
+const HARD={get hp(){return 1.15*endlessHp()},get dmg(){return 1.12*endlessDmg()}};   // v47: 유물·시너지가 생긴 만큼 적·보스 체력 +15%, 피해 +12%
 const FOE_CH={1:{hp:1.0,dmg:1.0},2:{hp:1.25,dmg:1.06},3:{hp:1.45,dmg:1.12}};
 const foeSpeedCap=()=>HERO.speed*.9*(dailyMod('gale')?1.12:1);   // 일반 적 추격 속도 상한 (예고 있는 돌진·다이브 제외)
 const Q={rate:.34,range:650,width:24,base:4};          // 쿨타임 없음, 연사 간격 0.34초
@@ -721,7 +726,7 @@ function recordDealt(n){if(runStats&&n>0)runStats.dealt[curSkill||'기타']=(run
 const ENV_SRC={type:'env'};   // 경기장 환경 위험의 출처(보스전 중에도 보스 배율·보스 집계 아님)
 function takenKey(src){if(src&&src.type==='env')return '환경';return (src?src.type==='boss':bossPhase)?'보스':src?(src.elite?'엘리트':'일반 적'):'환경';}
 const GOALS=[3,4,4,5,5,6,7];
-function initEncounter(){roundGoal={start:kills,target:GOALS[round-1]+(chapter>1?1:0),done:false};env={timer:5,charge:true,x:WORLD.w*(round%2?.23:.77),y:WORLD.h*(round%2?.68:.32),r:76};}
+function initEncounter(){roundGoal={start:kills,target:GOALS[sr()-1]+(chapter>1?1:0),done:false};env={timer:5,charge:true,x:WORLD.w*(round%2?.23:.77),y:WORLD.h*(round%2?.68:.32),r:76};}
 function updateEncounter(dt){if(!roundGoal||!env||bossDeadT>0)return;
  if(roundEvent&&roundEvent.kind==='treasure'&&roundEvent.spawnAt>0&&!bossPhase){roundEvent.spawnAt-=dt;if(roundEvent.spawnAt<=0){const g=spawn({type:'dart'});Object.assign(g,{treasure:true,treasureT:12,dmg:0,coin:0,color:'#d9b44a',glow:'#ffe27a'});g.hp=g.max=Math.ceil(g.max*3.5);toast('보물 고블린 등장!');}}if(!bossPhase&&!roundGoal.done&&kills-roundGoal.start>=roundGoal.target){roundGoal.done=true;coins+=goldMul(3);heal(8);hero.k.goalsDone=(hero.k.goalsDone||0)+1;toast('전술 목표 달성 · +3골드 / 체력 +8');areaFx(hero.x,hero.y,90,'#b8e7a3');}
  if(chapter===1){if(env.charge&&hero.hp<=hero.maxHp-8&&Math.hypot(hero.x-env.x,hero.y-env.y)<=env.r){env.charge=false;heal(12);areaFx(env.x,env.y,env.r,'#95e3a0');toast('대지의 성소 · 체력 +12');}}
@@ -730,7 +735,7 @@ function updateEncounter(dt){if(!roundGoal||!env||bossDeadT>0)return;
 function drawEncounter(){if(!env||chapter!==1||!env.charge)return;ctx.save();ctx.globalAlpha=.16;ctx.fillStyle='#79d39a';worldCircle(env.x,env.y,env.r,48);ctx.fill();ctx.globalAlpha=.85;ctx.strokeStyle='#93dfb0';ctx.lineWidth=2;ctx.setLineDash([8,5]);worldCircle(env.x,env.y,env.r,48);ctx.stroke();ctx.setLineDash([]);const p=toScreen(env.x,env.y);ctx.font='bold 14px sans-serif';ctx.fillStyle='#d4ffe0';ctx.textAlign='center';ctx.fillText('✚ 회복 성소',p.x,p.y-9);ctx.restore();}
 
 function startRound(){
- hellFields=[];bossLasers=[];hitCombo=0;hitComboT=0;killStreak=0;initEncounter();
+ endlessChapter();hellFields=[];bossLasers=[];hitCombo=0;hitComboT=0;killStreak=0;initEncounter();
  remaining=ROUND_TIME;nextPick=PICK_AT;spawnIn=.8;freeze=0;shake=0;hurt=0;moveTo=null;clearInput();
  mobs=[];beams=[];parts=[];frags=[];decals=[];texts=[];echoes=[];rings=[];orbs=[];markers=[];
  spawnQueue=[];eliteTimes=round>=4?[{t:6},{t:14}]:[{t:6}];
@@ -743,12 +748,12 @@ function startRound(){
  if(relic('holygrail')){hero.barrier=Math.max(hero.barrier||0,40);hero.barrierT=8;}
  fires=[];hero.k.bombT=odd('timebomb')?12:0;hero.k.batT=4;if(odd('crown'))coins=Math.max(0,coins-2);
  if(odd('dice')){hero.k.diceRoll=Math.random()<.5?'up':'down';texts.push({x:hero.x,y:hero.y,z:90,v:hero.k.diceRoll==='up'?'주사위: 피해 +30%':'주사위: 받는 피해 +20%',t:1.6,max:1.6,color:hero.k.diceRoll==='up'?'#b5ffb3':'#ff8a8a',big:true});}
- if(!(daily&&daily.active)&&!BOSSES[round]&&round>1&&Math.random()<.6){const ks=Object.keys(EVENTS),k=ks[Math.floor(Math.random()*ks.length)];roundEvent={kind:k,spawnAt:3};if(k==='elites')eliteTimes.push({t:2},{t:9});}
- renderAugs();resume();toast(roundEvent?'라운드 '+round+' · 이벤트: '+EVENTS[roundEvent.kind].name+' — '+EVENTS[roundEvent.kind].desc:round===ROUNDS?'최종 라운드':'라운드 '+round+({2:' · 속공 무리',4:' · 마법 공세',6:' · 중장갑 공세'}[round]||''));
+ if(!(daily&&daily.active)&&!BOSSES[sr()]&&round>1&&Math.random()<.6){const ks=Object.keys(EVENTS),k=ks[Math.floor(Math.random()*ks.length)];roundEvent={kind:k,spawnAt:3};if(k==='elites')eliteTimes.push({t:2},{t:9});}
+ renderAugs();resume();toast(endless&&round%7===1&&round>1?'무한 '+round+' 라운드 · '+CHAPTERS[chapter].name+' (적 강화 +'+Math.round((endlessHp()-1)*100)+'%)':roundEvent?'라운드 '+round+' · 이벤트: '+EVENTS[roundEvent.kind].name+' — '+EVENTS[roundEvent.kind].desc:round===ROUNDS&&!endless?'최종 라운드':'라운드 '+round+({2:' · 속공 무리',4:' · 마법 공세',6:' · 중장갑 공세'}[round]||''));
 }
 function startBoss(){
  hellFields=[];bossLasers=[];
- Object.assign(BOSS,(chapter===3?CH3_BOSSES:chapter===2?CH2_BOSSES:BOSSES)[round]||BOSSES[7]);bossPhase=true;nextPick=0;
+ Object.assign(BOSS,(chapter===3?CH3_BOSSES:chapter===2?CH2_BOSSES:BOSSES)[sr()]||BOSSES[7]);bossPhase=true;nextPick=0;
  for(const m of mobs)if(!m.dead){spark(m.x,m.y,m.h*.5,'#b48cff',10,160);decals.push({x:m.x,y:m.y,r:m.r*1.6,t:.8,max:.8,color:'#9b6cff'})}
  for(const o of orbs)spark(o.x,o.y,ORB.z,'#9b6cff',4,80);
  mobs=[];orbs=[];spawnQueue=[];eliteTimes=[];
@@ -823,6 +828,7 @@ function shop(){
 }
 const shopRefreshCost=()=>2+(shopState?shopState.refreshes:0);
 function end(win){
+ if(endless){progress.endlessBest=Math.max(Number(progress.endlessBest)||0,round);saveProgress();menu('end',josa(CH().name,'이','가')+' 쓰러졌다','ENDLESS',`무한 모드　·　${round} 라운드 도달 (최고 ${progress.endlessBest})　·　${kills} 처치　·　보스 아이템 ${Object.keys(hero.k.relics||{}).length}개`+resultTable(),[btn('다시 도전',reset),btn('챕터 선택',()=>{endless=false;startMenu()})]);return;}
  recordCareer(win);const key=String(chapter);progress.runs++;progress.best[key]=Math.max(Number(progress.best[key])||0,win?7:Math.max(0,round-1));if(win&&round===ROUNDS){if(chapter===1)progress.cleared1=true;else if(chapter===2)progress.cleared2=true;else if(chapter===3)progress.cleared3=true;progress.wins[hero.id]=(Number(progress.wins[hero.id])||0)+1;}saveProgress();
  menu('end',win?'보스 처치':josa(CH().name,'이','가')+' 쓰러졌다',win?'VICTORY':'DEFEAT',
   `${CH().name}　·　${bossPhase?'보스전':round+' 라운드'}　·　${kills} 처치　·　증강 ${Object.values(aug).reduce((a,b)=>a+b,0)}개 · 숙련도 +${hero.k.earnedXP||0} XP`+resultTable()+dailyEndNote(win),[...(win&&chapter<3&&unlocked(chapter+1)?[btn('챕터 '+(chapter+1)+' 도전',()=>{chapter++;selectScreen()})]:[]),btn('다시 도전',reset),btn('챕터 선택',startMenu)]);
@@ -886,7 +892,7 @@ function hashStr(t){let h=2166136261;for(const c of t){h^=c.charCodeAt(0);h=Math
 function dailyAssign(){const key=dayKey(),all=readDaily();let e=all[key];
  if(!e||typeof e!=='object'||!CHAR_BY[e.hero]||!DAILY_MODS[e.mod]||![1,2,3].includes(e.chapter)||!unlocked(e.chapter)||!Number.isFinite(e.seed)){const seed=hashStr('afterlance'+key),chs=[1,2,3].filter(unlocked),mods=Object.keys(DAILY_MODS);e={hero:CHARS[seed%CHARS.length].id,chapter:chs[(seed>>>5)%chs.length],mod:mods[(seed>>>9)%mods.length],seed,best:null};all[key]=e;try{localStorage.setItem(DAILY_KEY,JSON.stringify(all))}catch(x){}}
  return {key,...e};}
-function dailyScreen(){const e=dailyAssign(),C=CHAR_BY[e.hero],M=DAILY_MODS[e.mod];
+function dailyScreen(){endless=false;const e=dailyAssign(),C=CHAR_BY[e.hero],M=DAILY_MODS[e.mod];
  const b=e.best&&typeof e.best==='object'?e.best:null,best=b?`오늘 최고: ${b.win?'승리':(Math.max(1,Math.min(7,Number(b.round)|0)))+' 라운드'} · ${Math.max(0,Number(b.time)|0)}초`:'오늘 기록 없음';
  menu('daily','오늘의 도전',`DAILY · ${e.key}`,`<b>${C.name}</b> (${C.role}) · ${CHAPTERS[e.chapter].name}<br><b>${M[0]}</b> — ${M[1]}<br><small>같은 날에는 모두 같은 조건과 같은 적 등장 순서로 시작한다. ${best}</small>`,
   [btn('도전 시작',()=>{if(!pickOpen())return;if(dayKey()!==e.key){dailyScreen();return;}daily={starting:true,active:false,key:e.key,mod:e.mod,seed:e.seed};chapter=e.chapter;pick=e.hero;reset()}),(()=>{const b=btn('돌아가기',startMenu);b.classList.add('back');return b})()]);
@@ -900,7 +906,7 @@ function markTutorialDone(){try{localStorage.setItem(TUTORIAL_KEY,'1')}catch(e){
 const HINTS_PC=[[.5,'<kbd>우클릭</kbd> 이동 · <kbd>S</kbd> 정지'],[3,'<kbd>Q</kbd> / <kbd>좌클릭</kbd> 커서 방향으로 공격'],[7,'<kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> 영웅 스킬 — 선택 화면에서 효과 확인'],[11,'바닥에 차오르는 원 = 곧 공격이 떨어진다. 원 밖으로!'],[16,'금빛 오라 = 엘리트. 잡으면 골드를 많이 준다']];
 const HINTS_MOBILE=[[.5,'왼쪽 조이스틱으로 이동'],[3,'Q 탭/누르기: 이동 방향 공격 · 드래그: 방향 조준'],[7,'W·E·R 버튼: 영웅 스킬'],[11,'바닥에 차오르는 원 = 곧 공격. 원 밖으로!'],[16,'금빛 오라 = 엘리트. 잡으면 골드를 많이 준다']];
 function hintText(){if(!hero||state!=='play'||chapter!==1||round!==1||bossPhase||daily||tutorialDone())return '';const t=ROUND_TIME-remaining;let cur='';for(const [at,txt] of (mobileMode?HINTS_MOBILE:HINTS_PC))if(t>=at)cur=txt;return cur;}
-function pause(){menu('pause','일시정지','PAUSED',`${round} / ${ROUNDS} 단계`,[btn('계속하기',resume),btn(SkillAudio.muted?'효과음 켜기':'효과음 끄기',()=>{SkillAudio.toggle();pause()}),btn('그만하기',()=>menu('quit','전투를 그만할까요?','QUIT','현재 진행 중인 전투는 저장되지 않습니다.',[btn('계속하기',resume),btn('메인 화면으로',()=>{endDaily();hero=null;pickBack=null;startMenu()})]))])}
+function pause(){menu('pause','일시정지','PAUSED',endless?`무한 모드 · ${round} 라운드`:`${round} / ${ROUNDS} 단계`,[btn('계속하기',resume),btn(SkillAudio.muted?'효과음 켜기':'효과음 끄기',()=>{SkillAudio.toggle();pause()}),btn('그만하기',()=>menu('quit','전투를 그만할까요?','QUIT','현재 진행 중인 전투는 저장되지 않습니다.',[btn('계속하기',resume),btn('메인 화면으로',()=>{endDaily();hero=null;pickBack=null;startMenu()})]))])}
 
 
 // ───────── 판정 ─────────
@@ -1876,11 +1882,11 @@ function update(dt){
   if(relic('sunfire')){hero.k.sunT=(hero.k.sunT||0)-dt;if(hero.k.sunT<=0){hero.k.sunT=.5;const prev=curSkill;curSkill=null;for(const o of mobs){if(!o.dead&&Math.hypot(o.x-hero.x,o.y-hero.y)<125+o.r)damage(o,4,'#ffb347',hero.x,hero.y,{noKnock:true,storm:true});}curSkill=prev;rings.push({x:hero.x,y:hero.y,r:125,t:.4,max:.4,color:'#ff9a4a'});}}}killStreakT-=dt;hitComboPop=Math.max(0,hitComboPop-dt*6);
 
  if(isZer()&&hero.barrierT>0){hero.barrierT-=dt;if(hero.barrierT<=0)hero.barrier=0;}hero.shield=shieldUsed?0:Math.max(0,shieldF-dt);   // 보호막 타이머는 프레임 끝에서 한 번만
- if(dying){hero.iframes=Math.max(hero.iframes,.1);bossDeadT-=dt;if(bossDeadT<=1e-9){bossDeadT=0;if(round===ROUNDS)return end(true);hero.hp=Math.min(hero.maxHp,hero.hp+hero.maxHp*.15);relicPending=true;return roundOver()}}
+ if(dying){hero.iframes=Math.max(hero.iframes,.1);bossDeadT-=dt;if(bossDeadT<=1e-9){bossDeadT=0;if(round===ROUNDS&&!endless)return end(true);hero.hp=Math.min(hero.maxHp,hero.hp+hero.maxHp*.15);relicPending=true;return roundOver()}}
  if(hero.hp<=0&&relic('phoenix')&&!hero.k.phoenixUsed){hero.k.phoenixUsed=true;hero.hp=hero.maxHp*.4;hero.iframes=2;rings.push({x:hero.x,y:hero.y,r:160,t:.6,max:.6,color:'#ffb347'});spark(hero.x,hero.y,30,'#ffd27a',40,320);toast('불사조 깃털 · 부활!');}
  if(hero.hp<=0){hero.hp=0;return end(false)}
  if(bossPhase)return;   // 보스전: 시간 제한·증강 없음
- if(remaining<=0)return BOSSES[round]?startBoss():roundOver();
+ if(remaining<=0)return BOSSES[sr()]?startBoss():roundOver();
 }
 // v45: 라운드(또는 보스)가 끝나면 증강을 고르고 상점으로 (전투 중 정지 없음)
 let relicPending=false;
@@ -2585,7 +2591,7 @@ function draw(){
  lastShake=shake>0?{x:rand(-shake,shake),y:rand(-shake,shake)}:{x:0,y:0};
  ctx.save();ctx.translate(lastShake.x,lastShake.y);
  ctx.drawImage(chapter===3?floor3:chapter===2?floor2:floor,0,0);const worldFrame=renderArenaWorld();if(worldFrame)ctx.drawImage(worldFrame.canvas,0,0,SW,SH);else for(const b of PHASE_WALLS){const poly=(pts,c)=>{ctx.fillStyle=c;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill()};const a=toScreen(b.x,b.y,43),v=toScreen(b.x+b.w,b.y,43),c=toScreen(b.x+b.w,b.y+b.d,43),d=toScreen(b.x,b.y+b.d,43);poly([d,c,toScreen(b.x+b.w,b.y+b.d),toScreen(b.x,b.y+b.d)],'#39414b');poly([a,v,c,d],'#9a8d70');}ctx.save();ctx.globalCompositeOperation='source-atop';ctx.globalAlpha=.065;ctx.fillStyle=chapter===1?'#4d8955':chapter===3?'#ebdfad':'#b7471d';ctx.fillRect(0,0,SW,SH);ctx.restore();
- if(hero){ctx.save();const tint=BOSSES[round]?.theme||'#7fa4ce';const c=toScreen(WORLD.w/2,WORLD.h/2);ctx.strokeStyle=tint;ctx.globalAlpha=.20;ctx.lineWidth=2;worldCircle(WORLD.w/2,WORLD.h/2,330,72);ctx.stroke();for(let i=0;i<8;i++){const a=i*TAU/8+clock*.035,pt=toScreen(WORLD.w/2+Math.cos(a)*330,WORLD.h/2+Math.sin(a)*330);ctx.fillStyle=tint;star4(pt.x,pt.y,5);ctx.fill()}ctx.restore();}
+ if(hero){ctx.save();const tint=BOSSES[sr()]?.theme||'#7fa4ce';const c=toScreen(WORLD.w/2,WORLD.h/2);ctx.strokeStyle=tint;ctx.globalAlpha=.20;ctx.lineWidth=2;worldCircle(WORLD.w/2,WORLD.h/2,330,72);ctx.stroke();for(let i=0;i<8;i++){const a=i*TAU/8+clock*.035,pt=toScreen(WORLD.w/2+Math.cos(a)*330,WORLD.h/2+Math.sin(a)*330);ctx.fillStyle=tint;star4(pt.x,pt.y,5);ctx.fill()}ctx.restore();}
  if(!hero){ctx.restore();drawCursor();return}drawEncounter();
  if(hero.id==='N04'&&hero.k.reinaUlt>0){ctx.save();const r=hero.k.reinaRadius||260,c=toScreen(hero.x,hero.y),a=hero.k.reinaSpinShot??hero.k.reinaSpinA,pts=[];ctx.globalCompositeOperation='lighter';ctx.strokeStyle='#eab879';ctx.globalAlpha=.5;ctx.lineWidth=1.7;worldCircle(hero.x,hero.y,r,72);ctx.stroke();ctx.globalAlpha=.14;ctx.fillStyle='#e39152';ctx.beginPath();ctx.moveTo(c.x,c.y);for(let i=0;i<=12;i++){const b=a-.25+i*.5/12,p=toScreen(hero.x+Math.cos(b)*r,hero.y+Math.sin(b)*r);ctx.lineTo(p.x,p.y);}ctx.closePath();ctx.fill();ctx.restore();}
  if(hero.id==='N01'&&hero.k.chronoHistory?.length){const h=hero.k.chronoHistory.find(v=>v.t>=clock-3)||hero.k.chronoHistory[0],p=toScreen(h.x,h.y);ctx.save();ctx.globalAlpha=.42;ctx.strokeStyle='#d6b5ff';ctx.lineWidth=2;ctx.setLineDash([5,5]);ctx.beginPath();ctx.ellipse(p.x,p.y,18*p.s,10*p.s,0,0,TAU);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#d6b5ff';ctx.beginPath();ctx.arc(p.x,p.y-27*p.s,7*p.s,0,TAU);ctx.fill();ctx.fillRect(p.x-5*p.s,p.y-20*p.s,10*p.s,17*p.s);ctx.restore();}
@@ -2742,7 +2748,7 @@ function slot(id,cd,max){
 function hud(dt){
  const hn=$('hint'),ht=hintText();hn.hidden=!ht;if(ht&&hn.dataset.t!==ht){hn.dataset.t=ht;hn.innerHTML=ht;}
  const ob=$('objective');ob.hidden=!hero||state!=='play'||bossPhase||!roundGoal;if(!hero)return;if(!ob.hidden)ob.textContent=roundGoal.done?'전술 목표 완료 ✓':`전술 목표 ${Math.min(roundGoal.target,kills-roundGoal.start)} / ${roundGoal.target} · +3G`; 
- $('roundText').textContent=bossPhase?'BOSS '+round+' / '+ROUNDS:round+' / '+ROUNDS; $('roundText').title=CHAPTERS[chapter].name; $('roundText').textContent='C'+chapter+' · '+$('roundText').textContent;
+ $('roundText').textContent=endless?(bossPhase?'∞ BOSS '+round:'∞ '+round):bossPhase?'BOSS '+round+' / '+ROUNDS:round+' / '+ROUNDS; $('roundText').title=CHAPTERS[chapter].name; $('roundText').textContent='C'+chapter+' · '+$('roundText').textContent;
  $('timeText').textContent=bossPhase?'—':Math.max(0,Math.ceil(remaining));
  $('timer').classList.toggle('hot',!bossPhase&&remaining<=5);
  if(bossPhase){const b=mobs.find(m=>m.type==='boss');$('bossfill').style.transform=`scaleX(${b?Math.max(0,b.hp)/b.max:0})`;if(b)$('bossname').textContent=BOSS.name+(b.kind==='satan'?' · PHASE '+(b.phase||1)+' / 3':'')}
@@ -2926,8 +2932,8 @@ ${mobileMode?`왼쪽 조이스틱: 이동 · Q 탭: 이동 방향 공격(자동 
 <kbd>Q</kbd> 또는 <kbd>좌클릭</kbd> 기본 공격 — 커서 방향, 누를 때마다 1회 공격
 <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> 캐릭터 스킬`}
 보랏빛 구체는 옆으로 움직이거나 이동기로 피하라　·　<kbd>Esc</kbd> 일시정지`,
- [btn('챕터 1 · 대지의 땅',()=>chooseChapter(1)),next,(()=>{const b=btn(unlocked(3)?'챕터 3 · 천국의 땅':'🔒 챕터 3 · 지옥의 땅 클리어 필요',()=>chooseChapter(3));b.disabled=!unlocked(3);return b;})(),btn('오늘의 도전',dailyScreen),btn('영웅 기록 · 업적',careerScreen),...(tutorialDone()?[(()=>{const b=btn('조작 안내 다시 보기',()=>{try{localStorage.removeItem(TUTORIAL_KEY)}catch(e){}startMenu();toast('챕터 1 첫 라운드에서 안내가 다시 나온다')});b.classList.add('back');return b})()]:[])]);
- $('copy').insertAdjacentHTML('beforeend',`<div style="margin-top:12px;color:#e6d5aa">대지: ${mark} · 지옥: ${progress.cleared2?'클리어 완료':unlocked(2)?'도전 가능':'잠김'}<br>최고 돌파: 대지 ${Number(progress.best[1])||0}/7 · 지옥 ${Number(progress.best[2])||0}/7 · 천국 ${Number(progress.best[3])||0}/7</div>`);if(!progressSaved)$('copy').append(' · 저장을 사용할 수 없는 환경입니다.');
+ [btn('챕터 1 · 대지의 땅',()=>chooseChapter(1)),next,(()=>{const b=btn(unlocked(3)?'챕터 3 · 천국의 땅':'🔒 챕터 3 · 지옥의 땅 클리어 필요',()=>chooseChapter(3));b.disabled=!unlocked(3);return b;})(),btn('∞ 무한 모드',()=>{endless=true;chapter=1;daily=null;selectScreen()}),btn('오늘의 도전',dailyScreen),btn('영웅 기록 · 업적',careerScreen),...(tutorialDone()?[(()=>{const b=btn('조작 안내 다시 보기',()=>{try{localStorage.removeItem(TUTORIAL_KEY)}catch(e){}startMenu();toast('챕터 1 첫 라운드에서 안내가 다시 나온다')});b.classList.add('back');return b})()]:[])]);
+ $('copy').insertAdjacentHTML('beforeend',`<div style="margin-top:12px;color:#e6d5aa">대지: ${mark} · 지옥: ${progress.cleared2?'클리어 완료':unlocked(2)?'도전 가능':'잠김'}<br>최고 돌파: 대지 ${Number(progress.best[1])||0}/7 · 지옥 ${Number(progress.best[2])||0}/7 · 천국 ${Number(progress.best[3])||0}/7 · 무한 ${Number(progress.endlessBest)||0}라운드</div>`);if(!progressSaved)$('copy').append(' · 저장을 사용할 수 없는 환경입니다.');
 }
 // v0.12: procedural low-poly 3D meshes, CPU projected into the existing depth-sorted 2D world.
 // All dimensions below are local XYZ model units; no external assets or WebGL dependency.
