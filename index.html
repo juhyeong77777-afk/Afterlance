@@ -510,7 +510,41 @@ function reset(){
  {const hb={M03:30,R03:30,T03:25}[C.id]||0;if(hb){hero.maxHp+=hb;hero.hp+=hb;hero.lagHp=hero.hp;}}   // v45 영웅별 체력 보정(봇 검증 기준)
  startRound();
 }
-let hellFields=[],roundGoal=null,env=null;
+let hellFields=[],roundGoal=null,env=null,bossLasers=[];
+// v47 보스 지속 레이저: 예고(warn) 뒤 dur 동안 켜져 있고, sweep(rad/s)으로 돈다. 보스가 움직이면 시작점도 따라간다.
+function bossLaser(m,a,o={}){if(bossLasers.length>=12)return;bossLasers.push({m,a,len:o.len||1350,w:o.w||17,warn:o.warn??.8,dur:o.dur??1.6,max:o.dur??1.6,sweep:o.sweep||0,wmax:o.warn??.8,dmg:o.dmg||8,cc:o.cc||null,ccT:o.ccT||.4,col:o.col||'#b983ff',on:false});}
+function laserEnds(L){const c=Math.cos(L.a),d=Math.sin(L.a),ox=L.m.x+c*L.m.r*.6,oy=L.m.y+d*L.m.r*.6;let t=L.len;if(c>1e-6)t=Math.min(t,(WORLD.w-ox)/c);else if(c<-1e-6)t=Math.min(t,-ox/c);if(d>1e-6)t=Math.min(t,(WORLD.h-oy)/d);else if(d<-1e-6)t=Math.min(t,-oy/d);t=Math.max(0,t);return [ox,oy,ox+c*t,oy+d*t];}   // 경기장 벽에서 끊김
+function updateLasers(dt){for(const L of bossLasers){if(L.m.dead||bossDeadT>0){L.dur=0;continue;}
+  if(L.warn>0){L.warn-=dt;if(L.warn<=0&&!L.on){L.on=true;SkillAudio.cue('laserHeavy');shake=Math.max(shake,5);}continue;}
+  L.dur-=dt;L.a+=L.sweep*dt;const [x1,y1,x2,y2]=laserEnds(L);if(Math.random()<dt*28)spark(x2,y2,20,Math.random()<.5?'#e9d6ff':L.col,2,240);if(Math.random()<dt*6)decals.push({x:x2,y:y2,r:22,t:1.2,max:1.2,color:'#5a2a9a'});
+  if(clone&&clone.t>0&&segNear(x1-clone.x,y1-clone.y,x2-clone.x,y2-clone.y)<L.w+clone.r)decoyImpact(clone,L.col);
+  if(hero.iframes<=0&&segNear(x1-hero.x,y1-hero.y,x2-hero.x,y2-hero.y)<L.w+hero.r){if(!hitHero(L.dmg,L.m)&&L.cc)cc(L.cc,L.ccT,L.m);spark(hero.x,hero.y,30,L.col,8,150);}}
+ bossLasers=bossLasers.filter(L=>L.warn>0||L.dur>0);}
+function drawLasers(){const Z=34;
+ const path=(x1,y1,x2,y2,z,f0=0,f1=1,n=20)=>{ctx.beginPath();for(let i=0;i<=n;i++){const f=f0+(f1-f0)*i/n,p=toScreen(x1+(x2-x1)*f,y1+(y2-y1)*f,z);i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)}};
+ const flare=(x,y,z,r,col,a)=>{const p=toScreen(x,y,z),R=r*p.s,g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,R);g.addColorStop(0,'rgba(255,255,255,'+a+')');g.addColorStop(.25,col);g.addColorStop(1,'rgba(120,40,220,0)');ctx.globalAlpha=1;ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,R,0,TAU);ctx.fill();};
+ for(const L of bossLasers){const [x1,y1,x2,y2]=laserEnds(L),sc=toScreen((x1+x2)/2,(y1+y2)/2).s,W=L.w*2*VIEW.fit*sc;ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  if(L.warn>0){const pr=1-L.warn/(L.wmax||L.warn||1);
+   ctx.fillStyle=L.col;ctx.globalAlpha=.10+.08*Math.sin(clock*24);worldBand(x1,y1,x2,y2,L.w);ctx.fill();
+   ctx.globalAlpha=.55;ctx.strokeStyle=L.col;ctx.lineWidth=1.2;ctx.setLineDash([10,8]);ctx.lineDashOffset=-clock*60;worldBand(x1,y1,x2,y2,L.w);ctx.stroke();ctx.setLineDash([]);
+   ctx.globalCompositeOperation='lighter';ctx.strokeStyle='#f3e6ff';ctx.globalAlpha=.85;ctx.lineWidth=2;path(x1,y1,x2,y2,0,0,Math.min(1,pr*1.15));ctx.stroke();   // 바닥 조준선이 뻗어 나감
+   flare(x1,y1,Z,14+26*pr,'rgba(185,131,255,.75)',.9);}
+  else{const f=Math.min(1,L.dur/.2,(L.max-L.dur)/.07+.25),pul=1+.09*Math.sin(clock*46)+.04*Math.sin(clock*97);
+   // 바닥 빛 번짐
+   ctx.globalCompositeOperation='lighter';ctx.fillStyle='#8a46ff';ctx.globalAlpha=.16*f;worldBand(x1,y1,x2,y2,L.w*1.5);ctx.fill();
+   // 바깥 번짐(가산) → 진보라 몸통(일반) → 연보라 → 가는 흰 심지
+   ctx.shadowColor='#8f3dff';ctx.shadowBlur=18;ctx.strokeStyle='#6d22d8';ctx.globalAlpha=.32*f;ctx.lineWidth=W*2.1*pul;path(x1,y1,x2,y2,Z);ctx.stroke();ctx.shadowBlur=0;
+   ctx.globalCompositeOperation='source-over';ctx.strokeStyle='#7b2cf0';ctx.globalAlpha=.8*f;ctx.lineWidth=W*1.12*pul;path(x1,y1,x2,y2,Z);ctx.stroke();
+   ctx.globalCompositeOperation='lighter';ctx.strokeStyle='#b47dff';ctx.globalAlpha=.75*f;ctx.lineWidth=W*.62*pul;path(x1,y1,x2,y2,Z);ctx.stroke();
+   ctx.strokeStyle='#f4ecff';ctx.globalAlpha=.9*f;ctx.lineWidth=Math.max(1.4,W*.15);path(x1,y1,x2,y2,Z);ctx.stroke();
+   // 광선을 감고 도는 두 가닥 전류
+   {const n=60,dx=x2-x1,dy=y2-y1,Ln=Math.hypot(dx,dy)||1,px=-dy/Ln,py=dx/Ln,turns=Ln/55;ctx.lineWidth=1.3;
+    for(const ph of [0,Math.PI]){ctx.beginPath();for(let i=0;i<=n;i++){const t=i/n,o=Math.sin(t*turns*TAU-clock*26+ph)*L.w*.62*pul,q=toScreen(x1+dx*t+px*o,y1+dy*t+py*o,Z+Math.cos(t*turns*TAU-clock*26+ph)*L.w*.35);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)}ctx.strokeStyle=ph?'#d9bcff':'#efe2ff';ctx.globalAlpha=.7*f;ctx.stroke();}}
+   // 심지를 따라 흐르는 빛 줄기
+   ctx.setLineDash([16,46]);ctx.lineDashOffset=-clock*1300;ctx.strokeStyle='#ffffff';ctx.globalAlpha=.7*f;ctx.lineWidth=Math.max(1.6,W*.22);path(x1,y1,x2,y2,Z);ctx.stroke();ctx.setLineDash([]);
+   // 발사 지점 · 벽 충돌 섬광
+   flare(x1,y1,Z,(26+5*Math.sin(clock*30))*f,'rgba(170,110,255,.7)',.85);flare(x2,y2,Z*.6,(34+8*Math.sin(clock*38))*f,'rgba(160,95,255,.7)',.8);}
+  ctx.restore();}}
 // v45 한 판 통계 (결과 화면)
 let runStats=null;
 function newRunStats(){return {dealt:{Q:0,W:0,E:0,R:0,'기타':0},taken:{'일반 적':0,'엘리트':0,'보스':0,'환경':0},elites:0,time:0};}
@@ -526,7 +560,7 @@ function updateEncounter(dt){if(!roundGoal||!env||bossDeadT>0)return;if(!bossPha
 function drawEncounter(){if(!env||chapter!==1||!env.charge)return;ctx.save();ctx.globalAlpha=.16;ctx.fillStyle='#79d39a';worldCircle(env.x,env.y,env.r,48);ctx.fill();ctx.globalAlpha=.85;ctx.strokeStyle='#93dfb0';ctx.lineWidth=2;ctx.setLineDash([8,5]);worldCircle(env.x,env.y,env.r,48);ctx.stroke();ctx.setLineDash([]);const p=toScreen(env.x,env.y);ctx.font='bold 14px sans-serif';ctx.fillStyle='#d4ffe0';ctx.textAlign='center';ctx.fillText('✚ 회복 성소',p.x,p.y-9);ctx.restore();}
 
 function startRound(){
- hellFields=[];initEncounter();
+ hellFields=[];bossLasers=[];initEncounter();
  remaining=ROUND_TIME;nextPick=PICK_AT;spawnIn=.8;freeze=0;shake=0;hurt=0;moveTo=null;clearInput();
  mobs=[];beams=[];parts=[];frags=[];decals=[];texts=[];echoes=[];rings=[];orbs=[];markers=[];
  spawnQueue=[];eliteTimes=round>=4?[{t:6},{t:14}]:[{t:6}];
@@ -538,7 +572,7 @@ function startRound(){
  renderAugs();resume();toast(round===ROUNDS?'최종 라운드':'라운드 '+round+({2:' · 속공 무리',4:' · 마법 공세',6:' · 중장갑 공세'}[round]||''));
 }
 function startBoss(){
- hellFields=[];
+ hellFields=[];bossLasers=[];
  Object.assign(BOSS,(chapter===3?CH3_BOSSES:chapter===2?CH2_BOSSES:BOSSES)[round]||BOSSES[7]);bossPhase=true;nextPick=0;
  for(const m of mobs)if(!m.dead){spark(m.x,m.y,m.h*.5,'#b48cff',10,160);decals.push({x:m.x,y:m.y,r:m.r*1.6,t:.8,max:.8,color:'#9b6cff'})}
  for(const o of orbs)spark(o.x,o.y,ORB.z,'#9b6cff',4,80);
@@ -717,7 +751,7 @@ function damage(m,dmg,color,fromX,fromY,opt){
 function kill(m){
  if(m.kind==='satan'&&(m.phase||1)<3){
   m.phase=(m.phase||1)+1;m.max=Math.round(SATAN_HP[m.phase-1]*diff().hp);m.hp=m.max;m.transitionUntil=clock+1.25;m.rest=1.8;m.turn=0;m.kx=m.ky=0;m.burnT=m.burnD=m.stunT=m.airT=m.slowT=m.markT=m.weakT=0;
-  orbs=[];hellFields=[];hero.cc=null;hero.iframes=Math.max(hero.iframes,1.5);const h=heal(hero.maxHp*.15);areaFx(m.x,m.y,185,'#ff743a');shake=Math.max(shake,12);SkillAudio.enemy('satan','spawn');toast('사탄 · PHASE '+m.phase+' / 3');return;
+  orbs=[];hellFields=[];bossLasers=[];hero.cc=null;hero.iframes=Math.max(hero.iframes,1.5);const h=heal(hero.maxHp*.15);areaFx(m.x,m.y,185,'#ff743a');shake=Math.max(shake,12);SkillAudio.enemy('satan','spawn');toast('사탄 · PHASE '+m.phase+' / 3');return;
  }
  m.dead=true;coins+=goldMul(m.coin+(m.elite?3*(hero.k.eliteToken||0):0));kills++;if(m.type!=='boss'){if(lv('harvest'))heal(HARVEST_HEAL*lv('harvest'));if(lv('payday')){hero.k.payCount=(hero.k.payCount||0)+1;if(hero.k.payCount>=paydayEvery(lv('payday'))){hero.k.payCount=0;coins+=goldMul(1)}}}
  if(m.elite){runStats.elites++;if(m.elite==='split')for(const dx of [-26,26])spawnQueue.push({pri:2,type:'grunt',child:true,at:{x:m.x+dx,y:m.y}});}SkillAudio.enemy(m.modelKey||m.kind||m.type,"death");if(chapter===2&&m.type==="grunt")hellField(m.x,m.y,52,.6,2.2,4,"lava",m);
@@ -1375,7 +1409,12 @@ function bossAI(m,dt,ax,ay,d,tg=hero,hid=false){
  if(n%4===0&&bossSignature(m,k,phase,x,y,ax,ay,d,field)){m.atk=.45;SkillAudio.enemy(m.modelKey,'attack');return;}
  if(k==='treeSpirit'){const v=hero.k.lastMoveDir||{x:0,y:0};field(x,y,102,.64,12,'root','root',1.35);if(n%2===0)field(clamp(x+v.x*104,30,WORLD.w-30),clamp(y+v.y*104,30,WORLD.h-30),80,.92,11,'root','slow',.8);m.rest=1.92;}
  else if(k==='stoneSpirit'){if(n%2){m.rollA=Math.atan2(ay,ax);m.rollWarn=.46;areaFx(m.x,m.y,52,'#e0c3a1');m.rest=2.65;}else{enemyField(x,y,139,.55,23,'stone','air',.7,m,null,false);const a=Math.atan2(ay,ax);warnedBolt(m,a,390,9,'stone',null,0,.90,17);m.rest=1.9;}}
- else if(k==='kaiz'){const a=Math.atan2(ay,ax);for(const [i,o] of [-.24,0,.24].entries()){const b=a+o;warnedBolt(m,b,760,14,'voidBeam','slow',1.2,.48+i*.15,27);}if(n%3===0)warnedBolt(m,a+.42,680,10,'voidBeam','slow',.8,1.02,19);m.rest=1.40;}
+ else if(k==='kaiz'){const a=Math.atan2(ay,ax),p2=m.hp<=m.max*.5,c=n%3;   // v47 카이즈: 지속 레이저 · 다중 레이저 · 공허 부양
+  if(c===1){const sg=Math.random()<.5?-1:1;bossLaser(m,a-sg*.32,{warn:.8,dur:2.4,sweep:sg*.36,dmg:8,cc:'slow',ccT:.5});if(p2)bossLaser(m,a+Math.PI-sg*.32,{warn:.8,dur:2.4,sweep:sg*.36,dmg:8});m.actT=3.2;m.rest=3.7;toast('카이즈 · 공허 광선');}
+  else if(c===2){const nL=p2?5:3,sp=p2?.34:.42;for(let i=0;i<nL;i++)bossLaser(m,a+(i-(nL-1)/2)*sp,{warn:.9,dur:1.15,dmg:10,w:15});m.actT=2.05;m.rest=2.5;}
+  else{const v=hero.k.lastMoveDir&&Math.hypot(hero.k.lastMoveDir.x,hero.k.lastMoveDir.y)>.1?hero.k.lastMoveDir:{x:0,y:0},cx=q=>clamp(q,40,WORLD.w-40),cy=q=>clamp(q,40,WORLD.h-40);
+   enemyField(x,y,92,.85,13,'voidBeam','air',.8,m);enemyField(cx(x+v.x*120),cy(y+v.y*120),78,1.1,11,'voidBeam','air',.7,m);enemyField(cx(x-v.y*130),cy(y+v.x*130),78,1.3,11,'voidBeam','air',.7,m);
+   spark(m.x,m.y,60,'#b983ff',14,180);m.rest=1.7;toast('카이즈 · 공허 부양');}}
  else if(k==='succubus'){fan(3,.24,350,10,'charm',1.05);field(x,y,88,.70,11,'charm','charm',1);m.rest=1.94;}
  else if(k==='lucifer'){field(x,y,140,.65,22,'inferno');fan(5,.24,340,15,null,0);if(n%2===0)field(m.x,m.y,175,.55,24,'inferno');m.rest=1.38;}
  else if(k==='satan'){for(let i=0;i<phase;i++){const a=i*TAU/phase+n*.7;field(clamp(x+Math.cos(a)*i*85,35,WORLD.w-35),clamp(y+Math.sin(a)*i*85,35,WORLD.h-35),76+phase*8,1.05-phase*.08+i*.16,11+phase*3,'inferno','stun',.35+phase*.1);}fan(1+phase*2,.28,220+phase*35,7+phase*2,null,0);m.rest=2.58-phase*.26;}
@@ -1390,7 +1429,7 @@ function bossSignature(m,k,phase,x,y,ax,ay,d,field){
  const name={treeSpirit:'뿌리 감옥',stoneSpirit:'낙석',kaiz:'공허 십자',succubus:'매혹의 원',lucifer:'화염 길',satan:'지옥문',archangel:'심판의 십자',hermes:'잔상 돌진',zeus:'연쇄 낙뢰'}[k];if(!name)return false;
  if(k==='treeSpirit'){const gap=Math.floor(m.turn/4)%6;for(let i=0;i<6;i++){if(i===gap)continue;const a=i*TAU/6;field(cx(x+Math.cos(a)*95),cy(y+Math.sin(a)*95),60,.9,12,'root','root',.8);}m.rest=2.1;}
  else if(k==='stoneSpirit'){for(let i=0;i<5;i++)field(cx(x+rand(-110,110)),cy(y+rand(-110,110)),55,.8+i*.25,14,'stone');m.rest=2.2;}
- else if(k==='kaiz'){const b=Math.atan2(ay,ax);for(let i=0;i<4;i++){warnedBolt(m,b+i*TAU/4,520,12,'voidBeam','slow',.8,.6,20);warnedBolt(m,b+Math.PI/4+i*TAU/4,520,12,'voidBeam','slow',.8,1.15,20);}m.rest=1.9;}
+ else if(k==='kaiz'){const b=Math.atan2(ay,ax)+Math.PI/4,nL=m.hp<=m.max*.5?6:4,sg=Math.random()<.5?-1:1;for(let i=0;i<nL;i++)bossLaser(m,b+i*TAU/nL,{warn:1.05,dur:3.0,sweep:sg*.5,dmg:9,w:16});m.actT=4.1;m.rest=4.5;}
  else if(k==='succubus'){for(let i=0;i<8;i++)warnedBolt(m,i*TAU/8+m.turn*.2,230,9,'charm','charm',.7,.7,13);m.rest=2.0;}
  else if(k==='lucifer'){for(let i=1;i<=5;i++)field(cx(m.x+(x-m.x)*i/5),cy(m.y+(y-m.y)*i/5),60,.6+i*.15,14,'inferno');m.rest=1.7;}
  else if(k==='satan'){for(let i=0;i<phase;i++)field(cx(x+v.x*80*(i+1)),cy(y+v.y*80*(i+1)),110,1.0+i*.2,16+phase*2,'inferno','stun',.4);m.rest=2.2;}
@@ -1505,7 +1544,7 @@ function update(dt){
  queuedQ=null;
 
  // 바라보는 방향: 시전 직후 → 조준, 이동 중 → 이동 방향, 정지 → 커서
- if(hero.faceT>0||mobileMode&&qHeld()){const a=mobileMode&&qHeld()?aimAng(mobileAim()):hero.faceAng;hero.ang+=Math.atan2(Math.sin(a-hero.ang),Math.cos(a-hero.ang))*Math.min(1,dt*28);}
+ if(hero.faceT>0||mobileMode&&qHeld()){const a=mobileMode&&qHeld()?aimAng(currentQAim()):hero.faceAng;hero.ang+=Math.atan2(Math.sin(a-hero.ang),Math.cos(a-hero.ang))*Math.min(1,dt*28);}
  else if(Math.hypot(mvx,mvy)>.01)hero.ang=Math.atan2(mvy,mvx);
  else{const a=liveAim();if(Math.hypot(a.x-hero.x,a.y-hero.y)>4)hero.ang=Math.atan2(a.y-hero.y,a.x-hero.x)}
 
@@ -1583,7 +1622,7 @@ function update(dt){
   }
   if(leaving){o.t=0;spark(o.x,o.y,ORB.z,enemyTint(o.kind),5,90)}
  }
- orbs=orbs.filter(o=>o.t>0);if(!worldPaused){updateEncounter(dt);updateHell(dt)}
+ orbs=orbs.filter(o=>o.t>0);if(!worldPaused){updateEncounter(dt);updateHell(dt);updateLasers(dt)}
  updateShots(dt);if(!isZer()&&!worldPaused)updateZones(dt);
 
  for(const p of parts){p.t-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z=Math.max(0,p.z+p.vz*dt);p.vz-=300*dt;p.vx*=.9;p.vy*=.9}
@@ -2329,6 +2368,7 @@ function draw(){
  for(const z of hellFields){if(z.noTell||z.kind==='slam')continue;ctx.save();const col=enemyTint(z.kind);ctx.fillStyle=col;ctx.globalAlpha=z.delay>0?.2:.4;if(z.end)worldBand(z.x,z.y,z.end.x,z.end.y,z.r);else worldCircle(z.x,z.y,z.r,48);ctx.fill();ctx.globalAlpha=.85;ctx.strokeStyle=col;ctx.lineWidth=2;ctx.setLineDash(z.delay>0?[6,6]:[]);if(z.end)worldBand(z.x,z.y,z.end.x,z.end.y,z.r);else worldCircle(z.x,z.y,z.r,48);ctx.stroke();ctx.restore();}
  for(const m of mobs){if(m.dead||!(m.hellWind>0)||m.type!=='dart')continue;ctx.save();ctx.globalAlpha=.35;ctx.fillStyle='#ff8a45';worldBand(m.x,m.y,m.x+Math.cos(m.hellAng)*185,m.y+Math.sin(m.hellAng)*185,18);ctx.fill();ctx.restore();}
  for(const z of hellFields)volumeImpactField(z);
+ drawLasers();
  for(const z of zones){const [col,al]=ZONE_COL[z.kind]||['#ffffff',.15],q=Math.min(1,z.t/.3,(z.max-z.t)/.15+.2);
   ctx.save();ctx.globalAlpha=al*q;ctx.fillStyle=col;worldCircle(z.x,z.y,z.r,48);ctx.fill();ctx.globalAlpha=.7*q;ctx.strokeStyle=col;ctx.lineWidth=2;ctx.setLineDash(z.kind==='mark'?[8,8]:[]);worldCircle(z.x,z.y,z.r,48);ctx.stroke();ctx.setLineDash([]);
   if(z.kind==='fire'||z.kind==='blood'){ctx.globalCompositeOperation='lighter';for(let i=0;i<5;i++){const a=clock*1.3+i*1.26,rr=z.r*(.3+.5*((i*.37+clock*.2)%1)),pp=toScreen(z.x+Math.cos(a)*rr,z.y+Math.sin(a)*rr,6+8*Math.sin(clock*4+i));glow(pp.x,pp.y,10*pp.s,col,.5*q)}}
@@ -2568,12 +2608,13 @@ function skillPreviewRadius(k){return k==='W'&&hero.id==='T03'?140:k==='W'&&hero
 let aimSkill=null;
 function movementSkillAim(){let d=hero.k.lastMoveDir||{x:0,y:1};if(mobileMode&&mobileStick.amount>0)d=mobileDirection(mobileStick.x,mobileStick.y);else if(!mobileMode&&moveTo){const x=moveTo.x-hero.x,y=moveTo.y-hero.y,n=Math.hypot(x,y);if(n>1)d={x:x/n,y:y/n};}return pointAlong(d,({M01:E.range,F01:260,A01:220,A02:190,A03:350,R02:110})[hero.id]||160);}
 // v46: Q 탭은 적 자동 조준 없이 조이스틱(없으면 마지막 이동) 방향으로 공격
-function qFacingAim(){let d=hero.k.lastMoveDir;if(mobileStick.amount>0)d=mobileDirection(mobileStick.x,mobileStick.y);if(!d)d={x:Math.cos(hero.faceAng||0),y:Math.sin(hero.faceAng||0)};return pointAlong(assistDir(d,'Q'),qReach());}
+function qFacingAim(){let d=hero.k.lastMoveDir;if(mobileStick.amount>0)d=mobileDirection(mobileStick.x,mobileStick.y);if(!d)d={x:Math.cos(hero.faceAng||0),y:Math.sin(hero.faceAng||0)};return pointAlong(d,qReach());}
 function mobileCastAim(k){if(k==='Q')return qFacingAim();if(k==='E'&&['M01','R02','A01','F01','A03'].includes(hero.id)||k==='W'&&hero.id==='A02')return movementSkillAim();if(k==='W'&&hero.id==='T02')return tapAim('W');if(k==='R'&&groundR()&&!mobileLastAim)return tapAim('R');return mobileAim(k)}
 function setArenaAim(e){const p=canvasPoint(e),w=toWorld(p.x-lastShake.x,p.y-lastShake.y);qDirection=null;mobileLastAim={p:{x:clamp(w.x,0,WORLD.w),y:clamp(w.y,0,WORLD.h)}};}
 function qHeld(){return [...mobilePresses.values()].some(v=>v.k==='Q')}
-function mobileHoldFire(){const rec=[...mobilePresses.values()].find(v=>v.k==='Q');if(!rec)return;rec.fired=true;mobileQBuffer=null;
- castQ(rec.dragged&&rec.dir?pointAlong(rec.dir,skillTargetRange('Q')):mobileLastAim?mobileLastAim.p:qFacingAim());}
+// v47: Q 조준은 한 곳에서만 정함 — 끌기 방향 > (지금 전장을 누르고 있는 지점) > 이동 방향. 몸 회전도 같은 값을 씀
+function currentQAim(){const rec=[...mobilePresses.values()].find(v=>v.k==='Q');if(rec&&rec.dragged&&rec.dir)return pointAlong(rec.dir,skillTargetRange('Q'));if(aimPointer!==null&&mobileLastAim)return mobileLastAim.p;return qFacingAim();}
+function mobileHoldFire(){const rec=[...mobilePresses.values()].find(v=>v.k==='Q');if(!rec)return;rec.fired=true;mobileQBuffer=null;castQ(currentQAim());}
 function aimFromDrag(dx,dy){const r=cv.getBoundingClientRect(),sx=dx*SW/r.width,sy=dy*SH/r.height;
  const x=sx/(VIEW.fit*persp(hero.y)),y=sy/VIEW.ky,d=Math.hypot(x,y)||1;return{x:x/d,y:y/d};}
 function mobileClear(){
@@ -2604,7 +2645,7 @@ function bindMobile(){
   function finish(e){const rec=mobilePresses.get(e.pointerId);if(!rec||rec.k!==k)return;mobilePresses.delete(e.pointerId);b.classList.remove('held');if(k==='E')keys.delete('KeyE');if(k==='Q'){b.style.removeProperty('--qx');b.style.removeProperty('--qy');}
    if(rec.aimed){if(e.type==='pointerup'&&state==='play'){
      if(k==='Q'&&rec.fired){qDirection=null;mobileLastAim=null;}
-     else if(k==='Q'){qDirection=rec.dragged?rec.dir:null;const manual=!rec.dragged&&mobileLastAim?mobileLastAim.p:null;queue(k,rec.dragged?pointAlong(rec.dir,skillTargetRange('Q')):manual||qFacingAim(),!!manual);qDirection=null;mobileLastAim=null;}
+     else if(k==='Q'){qDirection=rec.dragged?rec.dir:null;const manual=!rec.dragged&&aimPointer!==null&&mobileLastAim?mobileLastAim.p:null;queue(k,rec.dragged?pointAlong(rec.dir,skillTargetRange('Q')):manual||qFacingAim(),!!manual);qDirection=null;mobileLastAim=null;}
      else {const aim=rec.dragged?(groundTarget(k)?rec.target:heroBound(pointAlong(rec.dir,skillTargetRange(k)))):heroBound(toward(mobileLastAim?.p||tapAim(k),skillTargetRange(k)));queue(k,aim);mobileLastAim=null;}
     }if(aimSkill===k){ultimateAim=null;aimSkill=null;}}
    if(k==='Q')qDirection=null;
