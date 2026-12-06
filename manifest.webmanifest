@@ -1,7 +1,7 @@
 {
   "name": "Afterlance",
   "short_name": "Afterlance",
-  "description": "20인의 영웅 · 3개의 땅 · 9명의 보스",
+  "description": "20인의 영웅 · 7개의 땅 · 21명의 보스",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
