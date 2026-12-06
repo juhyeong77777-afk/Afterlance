@@ -561,9 +561,9 @@ const BOSS_ITEMS={treeSpirit:['worldheart','thorns','rootchain'],stoneSpirit:['t
  succubus:['bloodkiss','charmscent','rage'],lucifer:['sunfire','hellblade','echo'],satan:['phoenix','demonpact','executioner'],
  archangel:['holygrail','hourglass','halo'],hermes:['windboots','rapidcannon','afterimage'],zeus:['thunderspear','storm','thunderguard']};
 const relic=id=>!!(hero&&hero.k.relics&&hero.k.relics[id]);
-function gainRelic(id){hero.k.relics=hero.k.relics||{};hero.k.relics[id]=true;if(RELICS[id].apply)RELICS[id].apply();toast('보스 아이템 획득 · '+RELICS[id].name);renderAugs();}
-function relicChoices(n){const own=hero.k.relics||{},mine=(BOSS_ITEMS[BOSS.kind]||BOSS_ITEMS[NEW_BOSS_META[BOSS.kind]?.model]||BOSS_ITEMS[BOSS.kind==='doomknight'||BOSS.kind==='erebos'?'satan':'']||[]).filter(k=>!own[k]);if(mine.length)return mine.slice(0,n);const pool=Object.keys(RELICS).filter(k=>!own[k]);for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}return pool.slice(0,n);}
-function relicPick(next){const ids=relicChoices(3);if(!ids.length)return next();
+function gainRelic(id){if(!relicAvailable(id))return;hero.k.relics=hero.k.relics||{};hero.k.relics[id]=true;if(RELICS[id].apply)RELICS[id].apply();clampShopHealth();toast('보스 아이템 획득 · '+RELICS[id].name);renderAugs();}
+function relicChoices(n){const mine=(BOSS_ITEMS[BOSS.kind]||BOSS_ITEMS[NEW_BOSS_META[BOSS.kind]?.model]||BOSS_ITEMS[BOSS.kind==='doomknight'||BOSS.kind==='erebos'?'satan':'']||[]).filter(relicAvailable),pool=Object.keys(RELICS).filter(k=>relicAvailable(k)&&!mine.includes(k));for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}return [...mine,...pool].slice(0,n);}
+function relicPick(next){const ids=relicChoices(3);if(!ids.length){coins+=12;toast('획득 가능한 유물 없음 · +12 골드');return next();}
  menu('pick',`${BOSS.name||'보스'}의 전리품 · 아이템`,'BOSS ITEM',`${BOSS.name||'보스'}만 떨어뜨리는 아이템 · 하나를 골라 이번 판 내내 갖는다.`,ids.map(id=>card('',RELICS[id].icon,RELICS[id].name,RELICS[id].desc,'보스 아이템',()=>{if(!pickOpen())return;gainRelic(id);next();})));pickLock=performance.now()+PICK_LOCK;}
 // v47 특이 아이템: 상점 특별 칸(가끔)에만 나온다. 여러 로그라이크의 '규칙을 비트는' 아이템 방식 참고, 이름·그림은 이 게임 고유.
 const ODD_ITEMS={
@@ -610,7 +610,7 @@ const heroMoving=()=>mobileMode?mobileStick.amount>0:!!moveTo;
 const relicRate=()=>(syn('frenzy')&&(hero.k.frenzyUntil||0)>clock?1.3:1)*(relic('windboots')?1.15:1)*(relic('rapidcannon')?1.25:1)*(1+.10*(hero.k.shopBow||0));
 function itemDmgMul(m){let f=1;if(odd('crown')&&coins>=20)f*=1.2;if(odd('glasscannon'))f*=1.35;if(odd('dice')&&hero.k.diceRoll==='up')f*=1.3;if(relic('voidstaff'))f*=1.2;if(relic('demonpact'))f*=1.3;if(relic('rage')&&(hero.k.rageUntil||0)>clock)f*=1.25;if(relic('executioner')&&m.elite)f*=1.25;
  if(relic('titanwill'))f*=1+.01*(hero.k.titanS||0);if((m.vulnT||0)>clock)f*=1.15;f*=1+.06*(hero.k.shopDmg||0)+.03*(hero.k.shopDoran||0)+.005*Math.min(30,Math.floor(hero.k.tearS||0));return f;}
-function critChance(m){return (relic('hellblade')?.25:0)+(odd('clover')?.08:0)+.10*(hero.k.shopGlove||0)+(syn('giant')&&(m.type==='boss'||m.elite)?.2:0);}
+function critChance(m){return Math.min(1,(relic('hellblade')?.25:0)+(odd('clover')?.08:0)+.10*(hero.k.shopGlove||0)+(syn('giant')&&(m.type==='boss'||m.elite)?.2:0));}
 function itemTakenMul(){let f=Math.pow(.94,Math.min(4,hero.k.shopVest||0));if(odd('dice')&&hero.k.diceRoll==='down')f*=1.2;if(odd('turtle')&&clock-(hero.k.lastHurt||-9)<1)f*=.5;if(relic('halo'))f*=.88;if(relic('gargoyle')&&mobs.filter(o=>!o.dead&&Math.hypot(o.x-hero.x,o.y-hero.y)<160).length>=3)f*=.8;return f;}
 function lightningStrike(m,dmg){beams.push({x:m.x,y:m.y-1,u:m.x,v:m.y,z1:260,z2:m.h*.5,w:14,color:'#bfe6ff',t:.25,max:.25,big:true});rings.push({x:m.x,y:m.y,r:45,t:.25,max:.25,color:'#bfe6ff'});damage(m,dmg,'#bfe6ff',m.x,m.y,{storm:true,noKnock:true});}
 function treasureAI(m,dt,ax,ay,d){m.treasureT-=dt;if(m.treasureT<=0){m.dead=true;spark(m.x,m.y,30,'#ffe27a',16,220);toast('보물 고블린이 도망쳤다');return;}
@@ -790,7 +790,7 @@ function startBoss(){
 let pickLock=0,pickPool=null,pickBack=null;
 const PICK_LOCK=400;
 const pickOpen=()=>performance.now()>=pickLock;
-function augment(){const all=Object.keys(augDefs()).filter(k=>!(['sig3','voidTwin'].includes(k)&&lv(k)>0)&&(!(k in SKILL_AUGS)||lv(k)<3)),common=all.filter(k=>k in CAUGS||k in EXTRA_AUGS),unique=all.filter(k=>!common.includes(k)),skill=common.filter(k=>k in SKILL_AUGS);const shuffle=a=>a.map(k=>[Math.random(),k]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);const first=shuffle(skill).slice(0,1);pickPool=[...first,...shuffle(common.filter(k=>!first.includes(k))).slice(0,2-first.length),...shuffle(unique).slice(0,2)];showPick()}
+function augment(){const all=Object.keys(augDefs()).filter(augmentAvailable),common=all.filter(k=>k in CAUGS||k in EXTRA_AUGS),unique=all.filter(k=>!common.includes(k)),skill=common.filter(k=>k in SKILL_AUGS);const shuffle=a=>a.map(k=>[Math.random(),k]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);const first=shuffle(skill).slice(0,1);pickPool=[...first,...shuffle(common.filter(k=>!first.includes(k))).slice(0,2-first.length),...shuffle(unique).slice(0,2)];pickPool.push(...shuffle(all.filter(k=>!pickPool.includes(k))).slice(0,4-pickPool.length));if(!pickPool.length){coins+=8;return shop();}showPick()}
 function showPick(){
  pickBack=null;
  menu('pick','증강 선택','AUGMENT',`라운드 ${round} 종료 · 증강을 하나 고른다. 같은 증강을 다시 고르면 단계가 오른다.`,
@@ -798,7 +798,7 @@ function showPick(){
  if(hero.k.rerolls>0)$('choices').append(btn('다시 뽑기 · '+hero.k.rerolls+'회',()=>{if(pickOpen()){hero.k.rerolls--;augment()}}));
  pickLock=performance.now()+PICK_LOCK;
 }
-function applyAug(k){const A=augDefs(),before=Object.keys(SYNERGY).filter(syn);aug[k]++;if(A[k].apply)A[k].apply();for(const id of Object.keys(SYNERGY))if(syn(id)&&!before.includes(id))toast('시너지 발동 · '+SYNERGY[id].name);renderAugs();}
+function applyAug(k){if(!augmentAvailable(k))return;const A=augDefs(),before=Object.keys(SYNERGY).filter(syn);aug[k]++;if(A[k].apply)A[k].apply();clampShopHealth();for(const id of Object.keys(SYNERGY))if(syn(id)&&!before.includes(id))toast('시너지 발동 · '+SYNERGY[id].name);renderAugs();}
 function confirmPick(k){
  const A=augDefs(),l=aug[k]+1,preview=card('preview',A[k].icon,A[k].name,A[k].desc(l),l>1?l+'단계':'신규',null,false);
  preview.tabIndex=-1;
@@ -811,6 +811,19 @@ function confirmPick(k){
  pickBack=showPick;pickLock=performance.now()+PICK_LOCK;
 }
 // v45 상점: 고정 2품목(물약·광휘 강화) + 무작위 2품목, 유료 새로고침. 진열은 상점 방문마다 한 번만 만든다(구매 후 다시 그려도 유지).
+
+ // v52 permanent upgrade ceilings (temporary skill bonuses are not counted).
+ const SHOP_LIMITS={damage:1.8,attack:1,move:.60,health:500,crit:1,leech:.20,cooldown:.75,vest:4,shield:100,token:5,cull:5};
+ function shopStats(){const k=hero.k,base=CH().sk,rate=(1+.12*(lv('tempo')+(isZer()?0:k.shopRate||0)))*(1+.10*(k.shopBow||0))*(relic('windboots')?1.15:1)*(relic('rapidcannon')?1.25:1);
+ return {damage:(1+.08*hero.power)*(1+.12*lv('sharp'))*(1+.06*(k.shopDmg||0)+.03*(k.shopDoran||0))*(relic('voidstaff')?1.2:1)*(relic('demonpact')?1.3:1)*(odd('glasscannon')?1.35:1)-1,attack:rate-1,move:(1+.06*lv('gale'))*(1+.06*(k.shopSpeed||0))-1,health:hero.maxHp,crit:(relic('hellblade')?.25:0)+(odd('clover')?.08:0)+.10*(k.shopGlove||0),leech:.03*lv('leech')+.02*(k.shopLeech||0),w:base.w.cd>0?1-cdOf('w')/base.w.cd:1,e:base.e.cd>0?1-cdOf('e')/base.e.cd:1,r:base.r.cd>0?1-cdOf('r')/base.r.cd:1};}
+ function statFull(id){const q=shopStats(),k=hero.k,L=SHOP_LIMITS;return ({damage:q.damage>=L.damage-1e-8,attack:q.attack>=L.attack-1e-8,move:q.move>=L.move-1e-8,health:q.health>=L.health,crit:q.crit>=L.crit-1e-8,leech:q.leech>=L.leech-1e-8,w:q.w>=L.cooldown-1e-8,e:q.e>=L.cooldown-1e-8,r:q.r>=L.cooldown-1e-8,vest:(k.shopVest||0)>=L.vest,shield:(k.startBarrier||0)>=L.shield,token:(k.eliteToken||0)>=L.token,cull:(k.shopCull||0)>=L.cull,haste:['w','e','r'].every(x=>CH().sk[x].cd===0||q[x]>=L.cooldown-1e-8)})[id]||false;}
+ function anyFull(ids){return ids.some(statFull);}
+ function shopBlock(id,it){if(id==='potion'&&hero.hp>=hero.maxHp)return '체력 가득 참';if(it?.blocked&&it.blocked())return '최대치 도달';const keys={radiant:['damage'],longsword:['damage'],recurve:['attack'],boots:['move'],amulet:['health'],glove:['crit'],fang:['leech'],leap:['R02','R03'].includes(hero.id)?['attack']:['e'],orbit:['r'],crystal:['w'],vest:['vest'],will:['shield'],token:['token'],cull:['cull'],doran:['damage','health']}[id];return keys&&anyFull(keys)?'최대치 도달':'';}
+ function oddShopBlock(id){return anyFull(({clover:['crit'],glasscannon:['damage'],crown:['damage'],cowardboots:['move'],souljar:['health']})[id]||[]);}
+ function augmentAvailable(k){if(['sig3','voidTwin'].includes(k)&&lv(k)>0||k in SKILL_AUGS&&lv(k)>=3)return false;if(k==='haste')return lv(k)<7&&!statFull('haste');const stat={sharp:'damage',tempo:'attack',gale:'move',vigor:'health',leech:'leech'}[k];return !stat||!statFull(stat);}
+ function relicAvailable(id){if(hero.k.relics?.[id])return false;const keys=({worldheart:['health'],holygrail:['health'],voidstaff:['damage'],demonpact:['damage'],hellblade:['crit'],bloodkiss:['leech'],windboots:['move','attack'],rapidcannon:['attack'],hourglass:['haste']})[id]||[];return !anyFull(keys);}
+ function clampShopHealth(){hero.maxHp=Math.min(SHOP_LIMITS.health,hero.maxHp);hero.hp=Math.min(hero.hp,hero.maxHp);}
+
 let shopState=null;
 const SHOP={
  potion:()=>({icon:'✚',name:'생명의 물약',desc:'체력 40 회복',cost:5,apply:()=>hero.hp=Math.min(hero.maxHp,hero.hp+40),blocked:()=>hero.hp>=hero.maxHp}),
@@ -829,7 +842,7 @@ const SHOP={
  vest:()=>({icon:'⛉',name:'사슬 조끼',desc:'받는 피해 6% 감소 (최대 4개)',cost:9,apply:()=>{hero.k.shopVest=(hero.k.shopVest||0)+1},blocked:()=>(hero.k.shopVest||0)>=4}),
  tear:()=>({icon:'💧',name:'여신의 물방울',desc:'스킬을 쓸수록 피해 증가 (최대 +15%)',cost:8,apply:()=>{hero.k.shopTear=1},blocked:()=>!!hero.k.shopTear}),
  glove:()=>({icon:'✋',name:'행운의 장갑',desc:'치명타 확률 +10% (치명타 피해 2배)',cost:10,apply:()=>{hero.k.shopGlove=(hero.k.shopGlove||0)+1}}),
- spatula:()=>({icon:'⚲',name:'수상한 뒤집개',desc:'무작위 공용 증강 1단계 획득',cost:14,apply:()=>{const ks=[...Object.keys(CAUGS),...Object.keys(EXTRA_AUGS)];const k=ks[Math.floor(Math.random()*ks.length)];applyAug(k);toast('뒤집개 · '+augDefs()[k].name);}}),
+ spatula:()=>({icon:'⚲',name:'수상한 뒤집개',desc:'무작위 공용 증강 1단계 획득',cost:14,apply:()=>{const ks=[...Object.keys(CAUGS),...Object.keys(EXTRA_AUGS)].filter(augmentAvailable);if(!ks.length){coins+=14;return;}const k=ks[Math.floor(Math.random()*ks.length)];applyAug(k);toast('뒤집개 · '+augDefs()[k].name);}}),
  doran:()=>({icon:'⚔',name:'견습생의 검',desc:'최대 체력 +10 · 모든 피해 +3%',cost:6,apply:()=>{hero.maxHp+=10;heal(10);hero.k.shopDoran=(hero.k.shopDoran||0)+1}}),
  cull:()=>({icon:'☾',name:'수확의 낫',desc:'적 10마리 처치마다 골드 +1 (중첩)',cost:7,apply:()=>{hero.k.shopCull=(hero.k.shopCull||0)+1}})
 };
@@ -838,12 +851,12 @@ const SHOP_ART={potion:['flask','#ff7a7a','#8f1d1d'],radiant:['gem','#fff3c4','#
 for(const k of Object.keys(SHOP)){const f=SHOP[k];SHOP[k]=()=>{const it=f();if(SHOP_ART[k]){const [g,a,b]=SHOP_ART[k];it.icon=itemArt(g,a,b,'shop');}return it;};}
 const SHOP_RANDOM=['leap','orbit','amulet','fang','boots','crystal','will','token','longsword','recurve','vest','tear','glove','spatula','doran','cull'];
 const shopPrice=c=>c+(dailyMod('gold')?2:0);
-function shopOffers(){const pool=SHOP_RANDOM.slice();for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}return pool.slice(0,3);}
+function shopOffers(){const pool=SHOP_RANDOM.filter(id=>!shopBlock(id,SHOP[id]()));for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}return pool.slice(0,3);}
 function shop(){
- if(!shopState){const own=hero.k.odd||{},pool=Object.keys(ODD_ITEMS).filter(k=>!own[k]||ODD_ITEMS[k].once);shopState={offers:shopOffers(),refreshes:0,odd:Math.random()<.5&&pool.length?pool[Math.floor(Math.random()*pool.length)]:null,oddSold:false};}
+ if(!shopState){const own=hero.k.odd||{},pool=Object.keys(ODD_ITEMS).filter(k=>(!own[k]||ODD_ITEMS[k].once)&&!oddShopBlock(k));shopState={offers:shopOffers(),refreshes:0,odd:Math.random()<.5&&pool.length?pool[Math.floor(Math.random()*pool.length)]:null,oddSold:false};}
  const ids=['potion','radiant',...shopState.offers];
- const nodes=ids.map(id=>{const it=SHOP[id](),cost=shopPrice(it.cost);return card('shop',it.icon,it.name,it.desc,'아이템 · '+cost+' 골드',()=>{if(coins<cost)return;coins-=cost;it.apply();shop()},coins<cost||(it.blocked&&it.blocked()))});
- if(shopState.odd&&!shopState.oddSold){const id=shopState.odd,O=ODD_ITEMS[id],cost=shopPrice(O.cost),c=card('shop odd',O.icon,O.name,O.desc,'특이 아이템 · '+cost+' 골드',()=>{if(coins<cost)return;coins-=cost;shopState.oddSold=true;if(!O.once){hero.k.odd=hero.k.odd||{};hero.k.odd[id]=true;toast('특이 아이템 · '+O.name);}if(O.apply)O.apply();renderAugs();shop()},coins<cost);nodes.push(c);}
+ const nodes=ids.map(id=>{const it=SHOP[id](),cost=shopPrice(it.cost),why=shopBlock(id,it);return card('shop',it.icon,it.name,it.desc+(why?' · '+why:''),why?'구매 불가 · '+why:'아이템 · '+cost+' 골드',()=>{if(coins<cost||shopBlock(id,SHOP[id]()))return;coins-=cost;it.apply();clampShopHealth();shop()},coins<cost||!!why)});
+ if(shopState.odd&&!shopState.oddSold){const id=shopState.odd,O=ODD_ITEMS[id],cost=shopPrice(O.cost),c=card('shop odd',O.icon,O.name,O.desc,'특이 아이템 · '+cost+' 골드',()=>{if(coins<cost||oddShopBlock(id))return;coins-=cost;shopState.oddSold=true;if(!O.once){hero.k.odd=hero.k.odd||{};hero.k.odd[id]=true;toast('특이 아이템 · '+O.name);}if(O.apply)O.apply();clampShopHealth();renderAugs();shop()},coins<cost||oddShopBlock(id));nodes.push(c);}
  const rc=shopRefreshCost(),rf=btn('새로고침 · '+rc+' 골드',()=>{if(coins<rc)return;coins-=rc;shopState.refreshes++;shopState.offers=shopOffers();shop()});rf.disabled=coins<rc;rf.classList.add('back');
  nodes.push(rf,btn('다음 라운드 ▶',()=>{shopState=null;round++;startRound()}));
  menu('shop','라운드 '+round+' 돌파','SHOP',`보유 골드 <b style="color:#f3d796">${coins}</b>　·　체력 ${Math.ceil(hero.hp)} / ${hero.maxHp}`,nodes);
@@ -972,7 +985,7 @@ function damage(m,dmg,color,fromX,fromY,opt){
   if(relic('thunderspear')){hero.k.spearN=(hero.k.spearN||0)+1;if(hero.k.spearN>=4&&!m.dead){hero.k.spearN=0;lightningStrike(m,40+4*(hero.power||0));}}
  }
  if(relic('bloodkiss')&&dealt>0){const h=Math.min(dealt*.08,Math.max(0,6-(hero.k.kissF||0)));if(h>0){hero.k.kissF=(hero.k.kissF||0)+h;combatHeal(h);}}
- if(relic('storm')&&curSkill==='Q'&&!(opt&&opt.storm)){hero.k.stormN=(hero.k.stormN||0)+1;if(hero.k.stormN>=6){hero.k.stormN=0;let prev=m;const seen=new Set([m]);for(let i=0;i<3;i++){let best=null,bd=260;for(const o of mobs){if(o.dead||seen.has(o))continue;const dd=dist(o,prev);if(dd<bd){bd=dd;best=o}}if(!best)break;seen.add(best);beams.push({x:prev.x,y:prev.y,u:best.x,v:best.y,z1:prev.h*.5,z2:best.h*.5,w:9,color:'#9fd8ff',t:.22,max:.22});damage(best,14+2*(hero.power||0),'#bfe6ff',prev.x,prev.y,{storm:true,noKnock:true});prev=best;}SkillAudio.cue('slam');}}if(hero&&isZer()&&(lv("leech")||hero.k.shopLeech)){const n=Math.min(dealt*(.03*lv("leech")+.02*(hero.k.shopLeech||0)),Math.max(0,5-(hero.k.leechF||0)));hero.k.leechF=(hero.k.leechF||0)+n;heal(n);}
+ if(relic('storm')&&curSkill==='Q'&&!(opt&&opt.storm)){hero.k.stormN=(hero.k.stormN||0)+1;if(hero.k.stormN>=6){hero.k.stormN=0;let prev=m;const seen=new Set([m]);for(let i=0;i<3;i++){let best=null,bd=260;for(const o of mobs){if(o.dead||seen.has(o))continue;const dd=dist(o,prev);if(dd<bd){bd=dd;best=o}}if(!best)break;seen.add(best);beams.push({x:prev.x,y:prev.y,u:best.x,v:best.y,z1:prev.h*.5,z2:best.h*.5,w:9,color:'#9fd8ff',t:.22,max:.22});damage(best,14+2*(hero.power||0),'#bfe6ff',prev.x,prev.y,{storm:true,noKnock:true});prev=best;}SkillAudio.cue('slam');}}if(hero&&isZer()&&(lv("leech")||hero.k.shopLeech)){const n=Math.min(dealt*Math.min(SHOP_LIMITS.leech,.03*lv('leech')+.02*(hero.k.shopLeech||0)),Math.max(0,5-(hero.k.leechF||0)));hero.k.leechF=(hero.k.leechF||0)+n;heal(n);}
  if(!(opt&&opt.noKnock)&&!(m.type==='boss'&&m.hp<=0)){const a=Math.atan2(m.y-fromY,m.x-fromX),push=m.type==='boss'?BOSS.push:m.type==='brute'?40:120;
  m.kx+=Math.cos(a)*push;m.ky+=Math.sin(a)*push}
  const shown=dmg+shieldHit;texts.push({x:m.x+rand(-6,6),y:m.y,z:m.h*ART+4,v:shown,t:.6,max:.6,color:shieldHit>0&&dmg<=0?'#e8f2ff':shown>=20?'#ffd36b':color,big:shown>=20});
@@ -1187,13 +1200,13 @@ function cc(kind,t,source){if((hero.k.ccImmuneT||0)>0)return;if(hero.cc&&hero.cc
 const ccLocks=()=>hero.cc&&hero.cc.t>0&&hero.cc.kind!=='slow'&&hero.cc.kind!=='root';
 const ccStops=()=>hero.cc&&hero.cc.t>0&&hero.cc.kind!=='slow';
 function heroSpeed(){   // M01은 정확히 HERO.speed
- const shopSpd=(1+.06*(hero.k.shopSpeed||0))*(dailyMod('gale')?1.12:1)*(odd('cowardboots')&&hero.hp<hero.maxHp*.5?1.3:1);
+ const shopSpd=Math.min((1+SHOP_LIMITS.move)/(1+.06*lv('gale')),1+.06*(hero.k.shopSpeed||0))*(dailyMod('gale')?1.12:1)*(odd('cowardboots')&&hero.hp<hero.maxHp*.5?1.3:1);
  if(isZer())return HERO.speed*(1+.06*lv("gale"))*shopSpd*prodBuff('spd')*(hero.cc?.kind==='slow'?.62:1);
  let v=hero.speed*(1+.06*(aug.gale||0))*prodBuff('spd')*shopSpd;
  if(heroInZone('fire'))v*=1.3;
  return v*(hero.cc?.kind==='slow'?.62:1);
 }
-function cdOf(k){if(k!=='q'&&relic('hourglass'))return cdOfBase(k)*.8;return cdOfBase(k);}
+function cdOf(k){const d=cdOfBase(k)*(k!=='q'&&relic('hourglass')?.8:1);return k==='q'?d:Math.max(CH().sk[k].cd*(1-SHOP_LIMITS.cooldown),d);}
 function cdOfBase(k){
  if(isZer()){const g=Math.max(.5,1-.08*lv('haste'));return k==='q'?Q.rate/mobileAttackFactor()/prodBuff('rate')/(1+.12*lv('tempo')):k==='w'?W.cd*g*Math.pow(.9,hero.k.shopWHaste||0):k==='e'?E.cd/(1+.15*hero.eHaste)*g:R.cd/(1+.18*hero.rHaste)*g;}
  const C=CH();if(k==='q')return qRate();
@@ -1222,7 +1235,7 @@ function hitM(m,base,o={}){
  const res=damage(m,d,o.color||'#ffffff',o.fx??hero.x,o.fy??hero.y,{noKnock:o.noKnock});
  const dealt=res?res.hp:0;   // 흡혈·근접 회복은 체력으로 깎인 양만
  status(m,o,o.fx??hero.x,o.fy??hero.y);
- if((aug.leech||hero.k.shopLeech)&&dealt>0){const h=Math.min(dealt*(.03*(aug.leech||0)+.02*(hero.k.shopLeech||0)),5-hero.k.leechF);if(h>0){hero.k.leechF+=h;combatHeal(h)}}
+ if((aug.leech||hero.k.shopLeech)&&dealt>0){const h=Math.min(dealt*Math.min(SHOP_LIMITS.leech,.03*(aug.leech||0)+.02*(hero.k.shopLeech||0)),5-hero.k.leechF);if(h>0){hero.k.leechF+=h;combatHeal(h)}}
  if(o.steal&&dealt>0)combatHeal(dealt*o.steal*(meleeHero()?.65:1));
  const sustain={F01:.065,F02:.10,F03:.075,A01:.09,A02:.06,A03:.06,T01:.045,T02:.06,N02:.11}[hero.id]||(hero.id==='R03'&&hero.k.wpn===4?.055:0);
  const close=(hero.id==='A01'&&o.melee===true)||Math.hypot(m.x-hero.x,m.y-hero.y)<=160+m.r;
@@ -1634,7 +1647,7 @@ function spawn(o={}){
  const wv=wave(),roll=spawnRand(),bruteP=wv.brute,dartP=wv.dart,casterP=wv.caster;
  const pool=SPECIAL_POOLS[chapter]||[],variantKey=o.variant||(!o.type&&!o.at&&!o.elite&&!o.child&&pool.length&&spawnRand()<(chapter>=4?.42:.28)?pool[Math.floor(spawnRand()*pool.length)]:null);
  let type=o.type||SPECIAL_MOBS[variantKey]?.[0]||(roll<bruteP?'brute':roll<bruteP+dartP?'dart':roll<bruteP+dartP+casterP?'caster':'grunt');
- if(!o.type&&type==='caster'&&mobs.filter(m=>!m.dead&&m.type==='caster').length>=wv.casterMax)type='grunt';
+ if(!o.type&&!variantKey&&type==='caster'&&mobs.filter(m=>!m.dead&&m.type==='caster').length>=wv.casterMax)type='grunt';
  const T=MOB[type]();const giant=dailyMod('giant');
  T.hp=Math.ceil(T.hp*FOE.hp*FOE_CH[chapter].hp*HARD.hp*(giant?1.2:1));
  const vis=FOE.size*(giant?1.15:1)*(o.elite?1.25:1)*(o.child?.8:1);T.r*=vis;T.h*=vis;T.coin*=FOE.coin;
