@@ -17,7 +17,7 @@ main{width:100%;max-width:560px}
 .btn{display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;font-weight:800;font-size:18px;border-radius:14px;padding:16px 18px;margin:10px 0}
 .primary{background:linear-gradient(#f6dd9f,#d8b25c);color:#2a1d0a;box-shadow:0 6px 20px #d8b25c44}
 .secondary{background:#161a2a;color:#e9ecf4;border:1px solid #3a3f5c}
-.btn[hidden]{display:none}
+[hidden]{display:none!important}
 .btn small{font-weight:600;font-size:13px;opacity:.75}
 section{background:#10131fcc;border:1px solid #262b44;border-radius:14px;padding:16px 18px;margin-top:18px}
 h2{font-size:16px;margin:0 0 10px;color:#f3d796}
@@ -33,14 +33,14 @@ b{color:#fff}
  <p class="tag">20인의 영웅 · 3개의 땅 · 9명의 보스 · 무한 모드<span class="ver">최신 v50</span></p>
 
  <div id="ios" hidden>
-  <a class="btn primary" href="./">▶ 게임 열기 <small>v50 · 홈 화면에 추가</small></a>
+  <a class="btn primary" href="./">▶ iOS v50 게임 열기 <small>홈 화면에 추가</small></a>
  </div>
  <div id="other">
   <a id="apk50" class="btn primary" href="https://github.com/juhyeong77777-afk/Afterlance/releases/download/V50/Afterlance_v50_install_fixed.apk">⬇ 안드로이드 v50 APK 받기 <small>설치 수정본 · 약 81MB</small></a>
-  <a id="pcPlay" class="btn secondary" href="./">▶ PC 웹 플레이 <small>v50</small></a>
+  <a id="pcPlay" class="btn secondary" hidden href="./">▶ PC 웹 플레이 <small>v50</small></a>
  </div>
 
- <section id="iosHow">
+ <section id="iosHow" hidden>
   <h2>아이폰 · 아이패드 설치 방법 (앱처럼 설치)</h2>
   <ol>
    <li><b>Safari</b>로 이 페이지를 열고 <b>게임 열기</b>를 누릅니다. (카톡 안 브라우저면 오른쪽 아래 ⋯ → <b>Safari로 열기</b>)</li>
@@ -48,7 +48,7 @@ b{color:#fff}
    <li><b>홈 화면에 추가</b> → <b>추가</b>를 누릅니다.</li>
    <li>홈 화면의 <b>Afterlance</b> 아이콘으로 실행합니다. 전체 화면으로 켜지고, 한 번 불러온 뒤에는 인터넷 없이도 됩니다.</li>
   </ol>
-  <p class="note">애플 정책상 App Store 밖에서는 앱 파일을 설치할 수 없어서 이 방식으로 설치합니다. 처음 실행할 때 데이터(약 160MB)를 받으니 와이파이에서 여세요.</p>
+  <p class="note">현재 iOS용 네이티브 앱은 배포하지 않아 웹 앱(PWA) 방식으로 제공합니다. 처음 실행할 때 데이터(약 160MB)를 받으니 와이파이에서 여세요.</p>
  </section>
 
  <section id="androidHow">
@@ -61,7 +61,7 @@ b{color:#fff}
   <p class="note">이 버튼은 웹 게임이 아닌 APK 설치 파일에 연결됩니다. 설치가 차단되거나 오류가 발생하면 기기 보안 안내를 확인하세요.</p>
  </section>
 
- <section id="pcHow">
+ <section id="pcHow" hidden>
   <h2>PC</h2>
   <ul>
    <li>크롬·엣지에서 <b>PC 웹 플레이</b>를 열면 됩니다. 주소창의 <b>설치(⊕)</b> 버튼으로 앱처럼 설치할 수도 있습니다.</li>
@@ -79,10 +79,10 @@ b{color:#fff}
 </main>
 <script>
 const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const android=/Android/i.test(navigator.userAgent);
-if(ios){document.getElementById('ios').hidden=false;document.getElementById('other').hidden=true;document.getElementById('androidHow').hidden=true;document.getElementById('pcHow').hidden=true;}
+const android=/Android/i.test(navigator.userAgent)||navigator.userAgentData?.platform==="Android"||(/Linux (arm|aarch64)/i.test(navigator.platform)&&navigator.maxTouchPoints>0);
+if(ios){document.getElementById('ios').hidden=false;document.getElementById('iosHow').hidden=false;document.getElementById('other').hidden=true;document.getElementById('androidHow').hidden=true;document.getElementById('pcHow').hidden=true;}
 else if(android){document.getElementById('pcPlay').hidden=true;document.getElementById('pcHow').hidden=true;document.getElementById('iosHow').hidden=true;}
-else{document.getElementById('iosHow').hidden=true;}
+else{document.getElementById('pcPlay').hidden=false;document.getElementById('pcHow').hidden=false;}
 </script>
 </body>
 </html>
