@@ -1,16 +1,15 @@
 {
-  "name": "Afterlance",
-  "short_name": "Afterlance",
-  "description": "20인의 영웅 · 7개의 땅 · 21명의 보스",
+  "name": "Netherion · 네더리온",
+  "short_name": "Netherion",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",
-  "background_color": "#04070d",
-  "theme_color": "#04070d",
+  "background_color": "#0b0614",
+  "theme_color": "#0b0614",
   "icons": [
-    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
   ]
 }
