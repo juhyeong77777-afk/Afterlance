@@ -37,8 +37,7 @@ b{color:#fff}
  </div>
  <div id="other">
   <a id="apk50" class="btn primary" href="https://github.com/juhyeong77777-afk/Afterlance/releases/download/V50/Afterlance_v50_install_fixed.apk">⬇ 안드로이드 v50 APK 받기 <small>설치 수정본 · 약 81MB</small></a>
-  <a class="btn secondary" href="./">▶ 안드로이드 웹 앱 <small>v50 · 웹 앱 설치 가능</small></a>
-  <a class="btn secondary" href="./">▶ 웹에서 바로 플레이 <small>v50 · PC도 가능</small></a>
+  <a id="pcPlay" class="btn secondary" href="./">▶ PC 웹 플레이 <small>v50</small></a>
  </div>
 
  <section id="iosHow">
@@ -52,20 +51,20 @@ b{color:#fff}
   <p class="note">애플 정책상 App Store 밖에서는 앱 파일을 설치할 수 없어서 이 방식으로 설치합니다. 처음 실행할 때 데이터(약 160MB)를 받으니 와이파이에서 여세요.</p>
  </section>
 
- <section>
-  <h2>안드로이드 v50 설치 방법 (웹 앱)</h2>
+ <section id="androidHow">
+  <h2>안드로이드 v50 앱 설치 방법</h2>
   <ol>
-   <li>Chrome에서 이 페이지를 열고 <b>안드로이드 웹 앱</b>을 누릅니다.</li>
-   <li>오른쪽 위 메뉴(⋮)에서 <b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 선택합니다.</li>
-   <li>홈 화면의 Afterlance 아이콘으로 실행합니다.</li>
+   <li><b>안드로이드 v50 APK 받기</b>를 눌러 설치 파일을 내려받습니다.</li>
+   <li>다운로드한 <b>Afterlance_v50_install_fixed.apk</b>를 엽니다.</li>
+   <li>설치가 완료되면 홈 화면 또는 앱 목록에서 Afterlance를 실행합니다.</li>
   </ol>
-  <p class="note" id="apkStatus">최신 v50 APK 설치 수정본은 위의 다운로드 버튼에서 받을 수 있습니다. 웹 앱(PWA)으로도 플레이할 수 있습니다.</p>
+  <p class="note">이 버튼은 웹 게임이 아닌 APK 설치 파일에 연결됩니다. 설치가 차단되거나 오류가 발생하면 기기 보안 안내를 확인하세요.</p>
  </section>
 
- <section>
+ <section id="pcHow">
   <h2>PC</h2>
   <ul>
-   <li>크롬·엣지에서 <b>웹에서 바로 플레이</b>를 열면 됩니다. 주소창의 <b>설치(⊕)</b> 버튼으로 앱처럼 설치할 수도 있습니다.</li>
+   <li>크롬·엣지에서 <b>PC 웹 플레이</b>를 열면 됩니다. 주소창의 <b>설치(⊕)</b> 버튼으로 앱처럼 설치할 수도 있습니다.</li>
   </ul>
  </section>
 
@@ -80,8 +79,10 @@ b{color:#fff}
 </main>
 <script>
 const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-if(ios){document.getElementById('ios').hidden=false;document.getElementById('other').hidden=true;}
-else{const h=document.getElementById('iosHow');h.parentNode.insertBefore(h,null);}
+const android=/Android/i.test(navigator.userAgent);
+if(ios){document.getElementById('ios').hidden=false;document.getElementById('other').hidden=true;document.getElementById('androidHow').hidden=true;document.getElementById('pcHow').hidden=true;}
+else if(android){document.getElementById('pcPlay').hidden=true;document.getElementById('pcHow').hidden=true;document.getElementById('iosHow').hidden=true;}
+else{document.getElementById('iosHow').hidden=true;}
 </script>
 </body>
 </html>
