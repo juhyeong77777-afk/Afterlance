@@ -1614,13 +1614,24 @@ const SPECIAL_MOBS={
  darkKnight:['brute','암흑 기사','#3b344a','#b69aff','blade'],darkArcher:['dart','암흑 궁수','#39435a','#8bd2ff','bow'],darkMage:['caster','암흑 마법사','#493253','#d6a0ff','staff'],darkGuard:['grunt','암흑 마병','#303d50','#9bafff','spear'],
  summoner:['caster','소환사','#584138','#ffc08e','staff'],shieldling:['brute','방패병','#6c6249','#ffe0a0','shield'],lurker:['dart','잠복자','#284e49','#75e7c8','dagger'],mimic:['grunt','모방체','#645075','#e0b8ff','orb'],timeAdept:['caster','시간술사','#62513b','#ffe39e','clock'],fallenKnight:['brute','타락한 기사','#56383f','#f99cae','blade'],twinSpirit:['grunt','쌍둥이 정령','#435574','#c2dcff','orb'],lesserDragon:['dart','하급 드래곤','#773f38','#ffb47f','dragon']
 };
+Object.assign(SPECIAL_MOBS,{frostWisp:['caster','빙결 정령','#405e80','#9cecff','orb'],emberWisp:['caster','화염 정령','#713829','#ff9955','orb'],wardPriest:['caster','수호 사제','#a39a72','#fff4ae','staff'],stormHunter:['dart','폭풍 사냥꾼','#32566b','#7fe8ff','dagger'],graveCaller:['caster','망령 소환사','#524063','#d2a2ff','necro'],ironSentinel:['brute','철갑 수호자','#505e6c','#d5e8ff','shield']});
 const SPECIAL_POOLS={1:['shieldling','lurker'],2:['summoner','fallenKnight','lesserDragon'],3:['timeAdept','shieldling','twinSpirit'],4:['shieldling','timeAdept','twinSpirit'],5:['darkKnight','darkArcher','darkMage','darkGuard','summoner','lurker'],6:['mimic','twinSpirit','timeAdept','darkMage'],7:['lesserDragon','fallenKnight','mimic','summoner']};
+for(const [c,ks] of Object.entries({1:['ironSentinel','stormHunter'],2:['emberWisp','graveCaller'],3:['wardPriest','stormHunter'],4:['wardPriest','ironSentinel'],5:['graveCaller','ironSentinel'],6:['frostWisp','emberWisp'],7:['stormHunter','frostWisp','graveCaller']}))SPECIAL_POOLS[c].push(...ks);
 function configureSpecial(m,key,o){const v=SPECIAL_MOBS[key];Object.assign(m,{modelKey:key,specialRole:key,color:v[2],glow:v[3],roleCd:1.6+spawnRand()*1.4});m.hp=m.max=Math.max(3,Math.round(m.max*.9));m.dmg*=.82;m.speed*=.88;if(o.summonOwner){m.summonOwner=o.summonOwner;m.coin=0;m.hp=m.max=Math.max(8,Math.min(70,Math.round(m.max*.55)));m.dmg*=.65;}}
 function summonUnit(owner,key,a){if(owner.dead||!mobs.includes(owner))return;const cap=bossPhase?4:Math.min(12,wave().cap+1);if((bossPhase?mobs.filter(v=>!v.dead&&v.type!=='boss').length:alive())>=cap)return;let x,y;for(let i=0;i<8;i++,a+=TAU/8){x=clamp(owner.x+Math.cos(a)*155,35,WORLD.w-35);y=clamp(owner.y+Math.sin(a)*155,35,WORLD.h-35);if(dist({x,y},hero)>105&&!phaseWallHit(x,y,24))break;}if(dist({x,y},hero)<=105||phaseWallHit(x,y,24))return;areaFx(x,y,65,SPECIAL_MOBS[key][3]);rings.push({x,y,r:80,t:.8,max:.8,color:SPECIAL_MOBS[key][3]});const m=spawn({type:SPECIAL_MOBS[key][0],variant:key,at:{x,y},summonOwner:owner});m.roleCd=2.4;m.contactCd=1.3;}
-function specialistAI(m,dt,tg,hid){const k=m.specialRole;if(!k||m.treasure)return false;const d=dist(m,tg),a=Math.atan2(tg.y-m.y,tg.x-m.x),kind=k==='lesserDragon'?'inferno':k==='timeAdept'?'lightning':chapter===4?'holy':'voidBeam',ranged=['darkArcher','darkMage','summoner','timeAdept','lesserDragon'].includes(k);
+function specialistAI(m,dt,tg,hid){const k=m.specialRole;if(!k||m.treasure)return false;const d=dist(m,tg),a=Math.atan2(tg.y-m.y,tg.x-m.x),kind=k==='lesserDragon'?'inferno':k==='timeAdept'?'lightning':chapter===4?'holy':'voidBeam',ranged=['darkArcher','darkMage','summoner','timeAdept','lesserDragon','frostWisp','emberWisp','wardPriest','graveCaller'].includes(k);
  if(m.roleWind>0){m.roleWind-=dt;if(m.roleWind<=0&&m.roleAction){const f=m.roleAction;m.roleAction=null;f();}return true;}if(m.spawnT>0)return true;m.roleCd-=dt;
  const cast=(cd,fn,skill='Q')=>{m.roleCd=cd;m.roleWind=1;m.roleAction=fn;m.atk=1.2;m.visualAttack=skill;m._rigAction={t:clock};};const dmg=n=>n*(m.summonOwner?.65:1);
  if(!hid&&inside(m,25)&&m.roleCd<=0){
+ if(['frostWisp','emberWisp','stormHunter','ironSentinel','graveCaller','wardPriest'].includes(k)&&d<430){
+  const x=tg.x,y=tg.y;
+  if(k==='wardPriest'){const allies=mobs.filter(v=>v!==m&&!v.dead&&v.type!=='boss'&&dist(v,m)<180&&v.hp<v.max).slice(0,3);if(allies.length){cast(8,()=>{for(const v of allies)if(!v.dead){v.hp=Math.min(v.max,v.hp+Math.min(12,v.max*.09));areaFx(v.x,v.y,30,m.glow);}},'W');return true;}}
+  if(k==='graveCaller'&&!m.summonOwner&&mobs.filter(v=>!v.dead&&v.summonOwner===m).length<1){cast(10,()=>summonUnit(m,'darkGuard',a+1.2),'R');return true;}
+  if(k==='ironSentinel'&&d<190){cast(7,()=>{m.guard=Math.max(m.guard||0,Math.min(14,m.max*.12));},'W');enemyField(x,y,65,1.15,dmg(7),'stone',null,0,m);return true;}
+  if(k==='stormHunter'){cast(6,()=>{},'E');warnedBolt(m,a,330,dmg(8),'lightning',null,0,1.05,13);return true;}
+  if(k==='frostWisp'||k==='emberWisp'){cast(6,()=>{},'R');enemyField(x,y,72,1.15,dmg(7),k==='frostWisp'?'lightning':'inferno',k==='frostWisp'?'slow':null,.55,m);return true;}
+ }
+
  if(k==='summoner'&&!m.summonOwner&&d<430){cast(9,()=>{if(mobs.filter(v=>!v.dead&&v.summonOwner===m).length<2)summonUnit(m,'darkGuard',a+1.2);},'R');areaFx(m.x,m.y,70,m.glow);return true;}
  if(k==='timeAdept'&&d<380){const allies=mobs.filter(v=>v!==m&&!v.dead&&v.type!=='boss'&&dist(v,m)<190).slice(0,4);if(allies.length){cast(7,()=>{for(const v of allies){if(v.dead)continue;v.speedAuraUntil=clock+2;areaFx(v.x,v.y,28,m.glow);}},'W');areaFx(m.x,m.y,150,m.glow);return true;}}
  if(k==='twinSpirit'&&d<260){const twin=mobs.find(v=>v!==m&&!v.dead&&v.specialRole===k&&dist(v,m)<210);if(twin){cast(6,()=>{if(!twin.dead){for(const v of [m,twin])v.guard=Math.max(v.guard||0,Math.min(10,v.max*.16));}},'W');beams.push({x:m.x,y:m.y,u:twin.x,v:twin.y,z1:22,z2:22,w:5,color:m.glow,t:1,max:1});return true;}}
@@ -1669,6 +1680,7 @@ function spawn(o={}){
 function processSpawns(){
  if(remaining<=0){spawnQueue=[];return;}
  const el=roundLength()-remaining;
+ if(env&&!bossPhase&&!daily){const s=sr(),at=s===1?10:s===2?7:s===3?8:s===4?9:s===5?6:s===6?8:7;if(!env.mixV53&&el>=at){env.mixV53=true;const pool=SPECIAL_POOLS[chapter]||[],keys=s===2?['stormHunter']:s===4?['ironSentinel','wardPriest']:s===5?['frostWisp']:s===6?['ironSentinel','graveCaller']:s===7?['stormHunter','emberWisp']:pool.slice(-2);for(const key of keys){if(alive()+spawnQueue.length>=wave().cap+2)break;spawnQueue.push({variant:key,pri:2});}if(keys.length)toast('전술 증원 · '+keys.map(k=>SPECIAL_MOBS[k][1]).join(' + '));}}
  for(const e of eliteTimes)if(!e.done&&el>=e.t){e.done=true;spawnQueue.push({elite:true,pri:1});}
  spawnQueue.sort((a,b)=>b.pri-a.pri);
  while(spawnQueue.length){const q=spawnQueue[0],lim=wave().cap+(q.pri>=2?2:0);if(alive()>=lim)break;spawnQueue.shift();spawn(q);}
@@ -1721,6 +1733,7 @@ function bossAI(m,dt,ax,ay,d,tg=hero,hid=false){
  m.rest-=dt;if(hid||m.rest>0)return;
  const n=m.turn=(m.turn||0)+1,x=tg.x,y=tg.y;
  if(n%5===0){SkillAudio.bossSound(k,'open');m.openUntil=clock+(k==='zeus'?1.35:1.65);m.rest=.35;toast(BOSS.name+' · 빈틈! 받는 피해 +25%');areaFx(m.x,m.y,m.r*1.6,'#b8e8ff');return;}
+ if(n%6===3&&k!=='raon'&&mixedBossV53(m,phase,n,tg))return;
  if(k==='raon'){necroAttack(m,phase,n-Math.floor(n/5),tg);return;}
  if(bossSummonPattern(m,phase,n))return;
  if(extra){if(n%4===0||phase>=2&&n%4===3){advancedBossPattern(m,extra,phase,n,x,y,ax,ay,field);return;}extraBossAttack(m,extra,phase,n,x,y,ax,ay,d,field);return;}
@@ -1735,14 +1748,25 @@ function bossAI(m,dt,ax,ay,d,tg=hero,hid=false){
    enemyField(x,y,92,.85,13,'voidBeam','air',.8,m);enemyField(cx(x+v.x*120),cy(y+v.y*120),78,1.1,11,'voidBeam','air',.7,m);enemyField(cx(x-v.y*130),cy(y+v.x*130),78,1.3,11,'voidBeam','air',.7,m);
    spark(m.x,m.y,60,'#b983ff',14,180);m.rest=1.7;toast('카이즈 · 공허 부양');}}
  else if(k==='succubus'){fan(3,.24,350,10,'charm',1.05);field(x,y,88,.70,11,'charm','charm',1);m.rest=1.94;}
- else if(k==='lucifer'){field(x,y,140,.65,22,'inferno');fan(5,.24,340,15,null,0);if(n%2===0)field(m.x,m.y,175,.55,24,'inferno');m.rest=1.38;}
+ else if(k==='lucifer'){field(x,y,140,.65,22,'inferno');fan(5,.24,340,15,null,0);if(n%2===0)field(m.x,m.y,175,.55,24,'inferno');m.rest=1.65;}
  else if(k==='satan'){for(let i=0;i<phase;i++){const a=i*TAU/phase+n*.7;field(clamp(x+Math.cos(a)*i*85,35,WORLD.w-35),clamp(y+Math.sin(a)*i*85,35,WORLD.h-35),76+phase*8,1.05-phase*.08+i*.16,11+phase*3,'inferno','stun',.35+phase*.1);}fan(1+phase*2,.28,220+phase*35,7+phase*2,null,0);m.rest=2.58-phase*.26;}
  else if(k==='archangel'){if(n%3===0&&m.hp<m.max){const h=Math.min(m.max-m.hp,m.max*.065);m.hp+=h;areaFx(m.x,m.y,155,'#fff0ad');texts.push({x:m.x,y:m.y,z:95,v:'+'+Math.round(h),t:1,max:1,color:'#b5ffb3'});}else{field(x,y,115,.8,17,'holy');fan(3,.3,270,11,null,0);}m.rest=1.72;}
- else if(k==='hermes'){if(d>135){m.rest=.12;return;}enemyField(m.x,m.y,120,.45,22,'holy',null,.5,m,null,false);m.rest=.84;}
+ else if(k==='hermes'){if(d>135){m.rest=.12;return;}enemyField(m.x,m.y,120,.45,22,'holy',null,.5,m,null,false);m.rest=1.12;}
  else if(k==='zeus'){const a=Math.atan2(ay,ax),cx=v=>clamp(v,50,WORLD.w-50),cy=v=>clamp(v,50,WORLD.h-50);if(n%3===1){for(let i=0;i<phase+1;i++)field(cx(x+Math.cos(a)*i*95),cy(y+Math.sin(a)*i*95),85,.78+i*.19,16+phase*2,'lightning','shock',.35);m.rest=1.65;}else if(n%3===2){const count=phase===3?8:6,gap=n%count;for(let i=0;i<count;i++){if(i===gap||i===(gap+1)%count)continue;const a=i*TAU/count;field(cx(x+Math.cos(a)*145),cy(y+Math.sin(a)*145),64,1.08,17+phase,'lightning','shock',.4);}field(x,y,72,.65,18,'lightning',null);m.rest=1.8;toast('제우스 · 천벌의 고리');}else{enemyField(cx(m.x-450),m.y,34,.95,20+phase,'holy',null,.4,m,{x:cx(m.x+450),y:m.y});enemyField(m.x,cy(m.y-450),34,.95,20+phase,'holy',null,.4,m,{x:m.x,y:cy(m.y+450)});if(phase>=2)field(x,y,105,1.3,19+phase,'lightning','shock',.45);m.rest=2.05;toast('제우스 · 천상의 십자');}}
  m.atk=.62;SkillAudio.enemy(m.modelKey,'attack');
 }
 // v45 보스 고유 패턴: 4번째 공격 차례마다 하나. 모두 예고가 보이는 장판·구체만 쓴다(피해 배율은 보스 규칙).
+function mixedBossV53(m,phase,n,tg){
+ const map={treeSpirit:['가시의 파동','root','fan'],stoneSpirit:['지진의 여진','stone','wave'],kaiz:['공허 굴절','voidBeam','beam'],succubus:['하트의 미로','charm','fan'],lucifer:['불꽃의 행진','inferno','wave'],satan:['지옥의 맥동','inferno','ring'],archangel:['빛의 날개','holy','beam'],hermes:['질풍의 궤적','lightning','fan'],zeus:['천둥의 회랑','lightning','wave'],frostwarden:['굴절의 성광','holy','beam'],frostqueen:['성검의 파문','holy','wave'],nibel:['태양의 코로나','holy','ring'],sandgiant:['흑철의 여진','stone','wave'],duskstalker:['그림자 탄막','voidBeam','fan'],voidguard:['명암의 굴절','voidBeam','beam'],riftbeast:['쌍극의 파문','charm','ring'],nemesis:['일식의 광륜','voidBeam','ring'],doomknight:['용암의 행진','eruption','wave'],judicator:['폭풍 브레스','lightning','fan'],erebos:['심연의 회랑','voidBeam','beam']};
+ const v=map[m.kind];if(!v)return false;const [name,kind,mode]=v,a=Math.atan2(tg.y-m.y,tg.x-m.x),x=tg.x,y=tg.y,base=9+phase*2,cx=x=>clamp(x,65,WORLD.w-65),cy=y=>clamp(y,65,WORLD.h-65);
+ m.visualAttack=mode==='fan'?'Q':mode==='wave'?'W':'R';m._rigAction={t:clock};m.atk=1.3;m.actT=1.1;m.rest=2.55;
+ toast(BOSS.name+' · '+name);SkillAudio.bossSound(m.kind,'warn');rings.push({x:m.x,y:m.y,r:m.r*2.5,t:.9,max:.9,color:BOSS.theme});spark(m.x,m.y,m.h*.8,BOSS.theme,15,150);
+ if(mode==='fan'){for(let i=-2;i<=2;i++)warnedBolt(m,a+i*.26,260+phase*20,base*.7,kind,kind==='charm'?'charm':null,.55,1.05,12);if(phase>=2)enemyField(x,y,62,1.65,base,kind,null,0,m);}
+ else if(mode==='wave'){for(let i=0;i<3+phase;i++)enemyField(cx(x+Math.cos(a)*i*92),cy(y+Math.sin(a)*i*92),58,1.05+i*.24,base,kind,null,0,m);}
+ else if(mode==='ring'){const count=8,gap=n%count;for(let i=0;i<count;i++){if(i===gap||i===(gap+1)%count||i===(gap+2)%count)continue;const q=i*TAU/count;enemyField(cx(x+Math.cos(q)*150),cy(y+Math.sin(q)*150),57,1.2+i*.055,base,kind,null,0,m);}}
+ else {bossLaser(m,a-.35,{warn:1.2,dur:1.15,sweep:.45,dmg:base*.63,w:16,col:BOSS.theme});m.actT=2.35;m.rest=2.65;}
+ return true;
+}
 function extraBossAttack(m,meta,phase,n,x,y,ax,ay,d,field){
  const k=m.kind,c=meta.chapter,t=meta.tier,a=Math.atan2(ay,ax),cx=v=>clamp(v,45,WORLD.w-45),cy=v=>clamp(v,45,WORLD.h-45),base=10+2*t+phase+(c-4),s=n%3;
  const announce=(name,skill='R')=>{m.visualAttack=skill;m.atk=.85;m._rigAction={t:clock};toast(BOSS.name+' · '+name);SkillAudio.bossSound(k,'warn');};
@@ -3254,13 +3278,14 @@ const Mesh3D=(()=>{
  ell([0,1.22,.18],[.075,.115,.045],light,2,.45,8,6);
  if(mage||boss)for(let i=0;i<8;i++){const a=(i/8-.5)*Math.PI,b=((i+1)/8-.5)*Math.PI;quad([Math.sin(a)*.25,1.42,-.12-Math.cos(a)*.12],[Math.sin(b)*.25,1.42,-.12-Math.cos(b)*.12],[Math.sin(b)*.43,.13,-.20-Math.cos(b)*.21],[Math.sin(a)*.43,.13,-.20-Math.cos(a)*.21],armor,14);}
  if(mage&&role!=='orb'){tube([.45,.28,.08],[.45,1.92,.08],.035,.04,metal,9);ell([.45,1.94,.08],[.13,.16,.13],light,9,.5);if(['clock','sun','necro'].includes(role)){halo(.45,1.94,.08,.21,9);halo(0,1.70,-.24,boss?.42:.24,3);}if(role==='necro'){for(let i=0;i<5;i++){const a=i*TAU/5;ell([Math.cos(a)*.51,1.32+Math.sin(a)*.42,-.23],[.075,.095,.07],light,14,.5,8,5);}for(const d of [-1,1])tube([d*.22,1.48,-.08],[d*.49,1.94,-.23],.11,.008,armor,14);}}
+ if(role==='necro'&&key==='graveCaller'){halo(0,1.45,-.17,.38,14);for(const d of [-1,1])ell([d*.41,1.32,.08],[.08,.11,.08],light,d<0?6:9,.4);}
  if(role==='orb'){for(const d of [-1,1])ell([d*.49,1.12,.14],[.105,.12,.105],light,d<0?6:9,.58);halo(0,1.48,-.19,.34,14);}
  if(['blade','dagger','spear','shield'].includes(role)){const L=role==='dagger'?.42:role==='spear'?1.05:.78;tube([.45,1.01,.01],[.45,1.01,.33],.04,.04,metal,9);tube([.45,1.01,.28],[.45,1.01,.28+L],role==='spear'?.045:.095,.003,metal,9);tube([.45,1.02,.3],[.45,1.02,.3+L*.91],.027,.003,light,9,.18);}
  if(role==='shield'){ell([-.46,1.12,.25],[.25,.36,.085],metal,6);ell([-.46,1.12,.31],[.19,.29,.055],armor,6);ell([-.46,1.12,.37],[.06,.08,.025],light,6,.3);}
  if(role==='bow'){for(let i=0;i<12;i++){const a=-Math.PI/2+i*Math.PI/12,b=a+Math.PI/12;tube([-.45,1.12+.37*Math.sin(a),.09+.19*Math.cos(a)],[-.45,1.12+.37*Math.sin(b),.09+.19*Math.cos(b)],.025,.025,armor,6);}tube([-.45,.75,.09],[-.45,1.49,.09],.007,.007,light,6,.35);}
  if(boss&&(role==='sun'||role==='clock'))halo(0,1.35,-.30,.63,14);
  const prims=[];for(const q of batches.values()){const n=q.p.length/3,rgb=[1,3,5].map(i=>parseInt(q.col.slice(i,i+2),16)/255);prims.push({depth:1,metal:.43,rough:.46,p:buf(new Float32Array(q.p)),n:buf(new Float32Array(q.n)),uv:buf(new Float32Array(n*2)),joints:buf(new Float32Array(q.j)),weights:buf(new Float32Array(q.w)),idx:buf(Uint16Array.from({length:n},(_,i)=>i),gl.ELEMENT_ARRAY_BUFFER),count:n,itype:gl.UNSIGNED_SHORT,texture:null,tint:[...rgb.map(v=>v**2.2),1],emit:rgb.map(v=>v*q.g)});}return {key,prims,rigged:true,special:true,depth:1,triangles:prims.reduce((n,p)=>n+p.count/3,0)};}
- function specialPose(key,o){const t=clock,w=o.walk||0,p=clamp(o.progress||0,0,1),cast=o.active?Math.sin(Math.PI*p):0,ph=o.phase||0,role=SPECIAL_MOBS[key]?.[4]||(['frostqueen','sandgiant','duskstalker'].includes(key)?'blade':'staff'),mage=['staff','orb','clock'].includes(role),a=Array.from({length:17},()=>[0,0,0]);a[1][0]=.09*w+.06*cast;a[2][1]=.13*Math.sin(t*2)+.36*cast;for(const [l,r] of [[4,7],[10,12]]){a[l][0]=.45*w*Math.sin(ph);a[r][0]=-.45*w*Math.sin(ph);}a[11][0]=.32*w*Math.max(0,Math.sin(ph));a[13][0]=.32*w*Math.max(0,-Math.sin(ph));a[4][2]=-.14;a[7][2]=.14;if(mage){a[4][0]-=cast*1.18;a[7][0]-=cast*1.4;a[4][2]-=cast*.52;a[7][2]+=cast*.6;a[5][0]+=cast*.55;a[8][0]+=cast*.62;if(key==='raon'&&o.skill==='R'){a[2][1]+=Math.sin(p*TAU)*.45;a[4][2]-=cast*.35;a[7][2]+=cast*.35;}}else if(role==='bow'){a[4][0]-=cast*1.25;a[7][0]-=cast*.8;a[8][0]+=cast;a[2][1]-=cast*.45;}else{a[7][0]-=cast*1.35;a[8][0]+=cast*.75;a[2][1]+=cast*.7;}a[14][0]=.13*Math.sin(t*3)+.22*cast;a[14][2]=.13*Math.sin(t*2.5);const g=[],out=[];for(let i=0;i<17;i++){const [x,y,z]=a[i].map(x=>x/2),cx=Math.cos(x),cy=Math.cos(y),cz=Math.cos(z),sx=Math.sin(x),sy=Math.sin(y),sz=Math.sin(z),q=[sx*cy*cz-cx*sy*sz,cx*sy*cz+sx*cy*sz,cx*cy*sz-sx*sy*cz,cx*cy*cz+sx*sy*sz],pa=PAR[i],m=trs({rotation:q,translation:B[i].map((n,j)=>n-(pa<0?0:B[pa][j]))});g[i]=pa<0?m:mul(g[pa],m);out.push(...mul(g[i],trs({translation:B[i].map(n=>-n)})));}return new Float32Array(out);}
+ function specialPose(key,o){const t=clock,w=o.walk||0,p=clamp(o.progress||0,0,1),cast=o.active?Math.sin(Math.PI*p):0,ph=o.phase||0,role=SPECIAL_MOBS[key]?.[4]||(['frostqueen','sandgiant','duskstalker'].includes(key)?'blade':'staff'),mage=['staff','orb','clock','sun','necro'].includes(role),a=Array.from({length:17},()=>[0,0,0]);a[1][0]=.09*w+.06*cast;a[2][1]=.13*Math.sin(t*2)+.36*cast;for(const [l,r] of [[4,7],[10,12]]){a[l][0]=.45*w*Math.sin(ph);a[r][0]=-.45*w*Math.sin(ph);}a[11][0]=.32*w*Math.max(0,Math.sin(ph));a[13][0]=.32*w*Math.max(0,-Math.sin(ph));a[4][2]=-.14;a[7][2]=.14;if(mage){a[4][0]-=cast*1.18;a[7][0]-=cast*1.4;a[4][2]-=cast*.52;a[7][2]+=cast*.6;a[5][0]+=cast*.55;a[8][0]+=cast*.62;if(key==='raon'&&o.skill==='R'){a[2][1]+=Math.sin(p*TAU)*.45;a[4][2]-=cast*.35;a[7][2]+=cast*.35;}}else if(role==='bow'){a[4][0]-=cast*1.25;a[7][0]-=cast*.8;a[8][0]+=cast;a[2][1]-=cast*.45;}else{a[7][0]-=cast*1.35;a[8][0]+=cast*.75;a[2][1]+=cast*.7;}if(o.skill==='E'&&o.active){a[1][0]+=.35*cast;a[2][1]*=.4;a[4][0]+=.55*cast;a[7][0]+=.55*cast;}else if(o.skill==='W'&&o.active){a[4][2]-=.3*cast;a[7][2]+=.3*cast;}a[14][0]=.13*Math.sin(t*3)+.22*cast;a[14][2]=.13*Math.sin(t*2.5);const g=[],out=[];for(let i=0;i<17;i++){const [x,y,z]=a[i].map(x=>x/2),cx=Math.cos(x),cy=Math.cos(y),cz=Math.cos(z),sx=Math.sin(x),sy=Math.sin(y),sz=Math.sin(z),q=[sx*cy*cz-cx*sy*sz,cx*sy*cz+sx*cy*sz,cx*cy*sz-sx*sy*cz,cx*cy*cz+sx*sy*sz],pa=PAR[i],m=trs({rotation:q,translation:B[i].map((n,j)=>n-(pa<0?0:B[pa][j]))});g[i]=pa<0?m:mul(g[pa],m);out.push(...mul(g[i],trs({translation:B[i].map(n=>-n)})));}return new Float32Array(out);}
 
  function buildDragon(key){
  const sky=key==='judicator',final=key==='erebos',scale=final?1.1:1,main=sky?'#8cabbc':final?'#322641':'#69392d',plate=sky?'#c8e7ef':final?'#66516f':'#b37b50',accent=sky?'#88e7ff':final?'#e2bcff':'#ffb45c',wing=sky?'#6eacc5':final?'#52334f':'#814a32',batches=new Map();
@@ -3387,5 +3412,5 @@ startMenu();
 requestAnimationFrame(frame);
 </script>
 </body>
-<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=52').catch(()=>{});</script>
+<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=53').catch(()=>{});</script>
 </html>
