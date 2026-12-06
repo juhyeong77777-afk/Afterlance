@@ -955,10 +955,11 @@ function damage(m,dmg,color,fromX,fromY,opt){
  dmg*=itemDmgMul(m);if(odd('pennib')&&curSkill==='Q'&&hero.k.penN===0&&!(opt&&opt.storm)){dmg*=3;texts.push({x:m.x,y:m.y,z:m.h*ART+40,v:'펜촉 ×3',t:.7,max:.7,color:'#c7d2ff',big:true});}
  let crit=false;if(Math.random()<critChance(m)){dmg*=2;crit=true;}
  if(relic('titanwill')&&(hero.k.titanS||0)<25)hero.k.titanS=(hero.k.titanS||0)+.25;
+ if(m.specialRole==='shieldling'&&!(m.roleWind>0)&&Math.cos(Math.atan2(fromY-m.y,fromX-m.x)-m.ang)>.4)dmg*=.65;
  const heavy=dmg>=18||m.type==='boss',now=clock;
  if((hero.k.impactAt??-99)+.065<=now){hero.k.impactAt=now;shake=Math.max(shake,heavy?5:2);freeze=Math.max(freeze,heavy?.018:.006);}
  if(parts.length<260){spark(m.x,m.y,m.h*.55,color,heavy?6:3,heavy?200:150);sparkDir(m.x,m.y,m.h*.55,heavy?'#ffffff':color,heavy?10:5,heavy?380:260,Math.atan2(m.y-fromY,m.x-fromX));}
- hitCombo++;hitComboT=1.8;hitComboPop=1;if(hitCombo%25===0){coins+=goldMul(syn('golden')?3:1);texts.push({x:hero.x,y:hero.y,z:80,v:hitCombo+' 연타 · +1G',t:1,max:1,color:'#ffd36b',big:true});}
+ hitCombo++;hitComboT=1.8;hitComboPop=1;if(hitCombo%25===0&&!m.summonOwner){coins+=goldMul(syn('golden')?3:1);texts.push({x:hero.x,y:hero.y,z:80,v:hitCombo+' 연타 · +1G',t:1,max:1,color:'#ffd36b',big:true});}
  if(rings.length<40)rings.push({x:m.x,y:m.y,r:m.r*(heavy?2.5:1.5)+12,t:.16,max:.16,color});
  SkillAudio.enemy(m.modelKey||m.kind||m.type,"hit");let shieldHit=0;if(m.guard>0){shieldHit=Math.min(m.guard,dmg);m.guard-=shieldHit;dmg-=shieldHit;if(m.guard<=0){areaFx(m.x,m.y,m.r*1.6,'#ffffff',m.h*.5);texts.push({x:m.x,y:m.y,z:m.h*ART+20,v:'보호막 파괴',t:.8,max:.8,color:'#ffffff'});}}
  const dealt=Math.max(0,Math.min(m.hp,dmg));if(hero&&dealt+shieldHit>0)SkillAudio.hit(hero.id,hero.k.visualSkill);recordDealt(dealt+shieldHit);m.hp-=dmg;m.flash=.15;if(curSkill==='Q'&&lv('qMark')&&clock>=(m.skillMarkAt||0)){m.skillMarkUntil=clock+2;m.skillMarkAt=clock+3;}if(crit)texts.push({x:m.x,y:m.y,z:m.h*ART+30,v:'치명!',t:.7,max:.7,color:'#ff6a3d',big:true});
@@ -983,7 +984,7 @@ function kill(m){
   m.phase=(m.phase||1)+1;m.max=bossPhaseHp(m.kind,m.phase);m.hp=m.max;m.transitionUntil=clock+1.25;SkillAudio.bossSound(m.kind,'phase');m.rest=1.8;m.turn=0;m.act=null;m.actT=m.rollT=m.rollWarn=m.openUntil=0;m.guard=0;m.atk=1.25;m.visualAttack='R';m._rigAction={t:clock};m.kx=m.ky=0;m.burnT=m.burnD=m.stunT=m.airT=m.slowT=m.markT=m.weakT=0;
   orbs=[];hellFields=[];bossLasers=[];for(const v of mobs)if(v!==m&&v.type!=='boss')v.dead=true;hero.cc=null;hero.iframes=Math.max(hero.iframes,1.5);heal(hero.maxHp*(m.kind==='satan'?.15:.08));areaFx(m.x,m.y,185,BOSS.theme);rings.push({x:m.x,y:m.y,r:250,t:1.2,max:1.2,color:BOSS.theme});shake=Math.max(shake,12);SkillAudio.enemy(m.modelKey,'spawn');toast(BOSS.name+' · PHASE '+m.phase+' / '+bossPhaseCount(m.kind));return;
  }
- m.dead=true;coins+=goldMul(m.coin+(m.elite?3*(hero.k.eliteToken||0):0));kills++;if(m.type!=='boss'){if(lv('harvest'))combatHeal(HARVEST_HEAL*lv('harvest'));if(lv('payday')){hero.k.payCount=(hero.k.payCount||0)+1;if(hero.k.payCount>=paydayEvery(lv('payday'))){hero.k.payCount=0;coins+=goldMul(1)}}}
+ m.dead=true;if(m.summonOwner){areaFx(m.x,m.y,35,m.glow);return;}coins+=goldMul(m.coin+(m.elite?3*(hero.k.eliteToken||0):0));kills++;if(m.type!=='boss'){if(lv('harvest'))combatHeal(HARVEST_HEAL*lv('harvest'));if(lv('payday')){hero.k.payCount=(hero.k.payCount||0)+1;if(hero.k.payCount>=paydayEvery(lv('payday'))){hero.k.payCount=0;coins+=goldMul(1)}}}
  if(m.elite){runStats.elites++;if(m.elite==='split')for(const dx of [-26,26])spawnQueue.push({pri:2,type:'grunt',child:true,at:{x:m.x+dx,y:m.y}});}SkillAudio.enemy(m.modelKey||m.kind||m.type,"death");if(chapter===2&&m.type==="grunt")hellField(m.x,m.y,52,.6,2.2,4,"lava",m);
  if(m.type==='boss'){   // 처치 연출: 남은 구체 제거, 영웅 무적, update 시간 1.5초 뒤 승리
   bossDeadT=BOSS.deathT;orbs=[];hellFields=[];bossLasers=[];for(const v of mobs)if(v!==m&&v.type!=='boss')v.dead=true;hero.iframes=Math.max(hero.iframes,BOSS.deathT+.5);shake=Math.max(shake,22);
@@ -1594,6 +1595,34 @@ const MOB={   // lv = 라운드의 적 스탯 단계 (WAVES)
  brute: (lv=wave().lv)=>({r:19,hp:16+7*(lv-1),speed:64+6*lv, dmg:18,coin:3,color:'#6e6170',glow:'#ff7b3a',h:46}),
  caster:(lv=wave().lv)=>({r:12,hp:4+3*(lv-1),speed:95+8*lv, dmg:6, coin:2,color:'#6a4fb0',glow:'#c6a6ff',h:42})
 };
+
+const SPECIAL_MOBS={
+ darkKnight:['brute','암흑 기사','#3b344a','#b69aff','blade'],darkArcher:['dart','암흑 궁수','#39435a','#8bd2ff','bow'],darkMage:['caster','암흑 마법사','#493253','#d6a0ff','staff'],darkGuard:['grunt','암흑 마병','#303d50','#9bafff','spear'],
+ summoner:['caster','소환사','#584138','#ffc08e','staff'],shieldling:['brute','방패병','#6c6249','#ffe0a0','shield'],lurker:['dart','잠복자','#284e49','#75e7c8','dagger'],mimic:['grunt','모방체','#645075','#e0b8ff','orb'],timeAdept:['caster','시간술사','#62513b','#ffe39e','clock'],fallenKnight:['brute','타락한 기사','#56383f','#f99cae','blade'],twinSpirit:['grunt','쌍둥이 정령','#435574','#c2dcff','orb'],lesserDragon:['dart','하급 드래곤','#773f38','#ffb47f','dragon']
+};
+const SPECIAL_POOLS={1:['shieldling','lurker'],2:['summoner','fallenKnight','lesserDragon'],3:['timeAdept','shieldling','twinSpirit'],4:['shieldling','timeAdept','twinSpirit'],5:['darkKnight','darkArcher','darkMage','darkGuard','summoner','lurker'],6:['mimic','twinSpirit','timeAdept','darkMage'],7:['lesserDragon','fallenKnight','mimic','summoner']};
+function configureSpecial(m,key,o){const v=SPECIAL_MOBS[key];Object.assign(m,{modelKey:key,specialRole:key,color:v[2],glow:v[3],roleCd:1.6+spawnRand()*1.4});m.hp=m.max=Math.max(3,Math.round(m.max*.9));m.dmg*=.82;m.speed*=.88;if(o.summonOwner){m.summonOwner=o.summonOwner;m.coin=0;m.hp=m.max=Math.max(8,Math.min(70,Math.round(m.max*.55)));m.dmg*=.65;}}
+function summonUnit(owner,key,a){if(owner.dead||!mobs.includes(owner))return;const cap=bossPhase?4:Math.min(12,wave().cap+1);if((bossPhase?mobs.filter(v=>!v.dead&&v.type!=='boss').length:alive())>=cap)return;let x,y;for(let i=0;i<8;i++,a+=TAU/8){x=clamp(owner.x+Math.cos(a)*155,35,WORLD.w-35);y=clamp(owner.y+Math.sin(a)*155,35,WORLD.h-35);if(dist({x,y},hero)>105&&!phaseWallHit(x,y,24))break;}if(dist({x,y},hero)<=105||phaseWallHit(x,y,24))return;areaFx(x,y,65,SPECIAL_MOBS[key][3]);rings.push({x,y,r:80,t:.8,max:.8,color:SPECIAL_MOBS[key][3]});const m=spawn({type:SPECIAL_MOBS[key][0],variant:key,at:{x,y},summonOwner:owner});m.roleCd=2.4;m.contactCd=1.3;}
+function specialistAI(m,dt,tg,hid){const k=m.specialRole;if(!k||m.treasure)return false;const d=dist(m,tg),a=Math.atan2(tg.y-m.y,tg.x-m.x),kind=k==='lesserDragon'?'inferno':k==='timeAdept'?'lightning':chapter===4?'holy':'voidBeam',ranged=['darkArcher','darkMage','summoner','timeAdept','lesserDragon'].includes(k);
+ if(m.roleWind>0){m.roleWind-=dt;if(m.roleWind<=0&&m.roleAction){const f=m.roleAction;m.roleAction=null;f();}return true;}if(m.spawnT>0)return true;m.roleCd-=dt;
+ const cast=(cd,fn,skill='Q')=>{m.roleCd=cd;m.roleWind=1;m.roleAction=fn;m.atk=1.2;m.visualAttack=skill;m._rigAction={t:clock};};const dmg=n=>n*(m.summonOwner?.65:1);
+ if(!hid&&inside(m,25)&&m.roleCd<=0){
+ if(k==='summoner'&&!m.summonOwner&&d<430){cast(9,()=>{if(mobs.filter(v=>!v.dead&&v.summonOwner===m).length<2)summonUnit(m,'darkGuard',a+1.2);},'R');areaFx(m.x,m.y,70,m.glow);return true;}
+ if(k==='timeAdept'&&d<380){const allies=mobs.filter(v=>v!==m&&!v.dead&&v.type!=='boss'&&dist(v,m)<190).slice(0,4);if(allies.length){cast(7,()=>{for(const v of allies){if(v.dead)continue;v.speedAuraUntil=clock+2;areaFx(v.x,v.y,28,m.glow);}},'W');areaFx(m.x,m.y,150,m.glow);return true;}}
+ if(k==='twinSpirit'&&d<260){const twin=mobs.find(v=>v!==m&&!v.dead&&v.specialRole===k&&dist(v,m)<210);if(twin){cast(6,()=>{if(!twin.dead){for(const v of [m,twin])v.guard=Math.max(v.guard||0,Math.min(10,v.max*.16));}},'W');beams.push({x:m.x,y:m.y,u:twin.x,v:twin.y,z1:22,z2:22,w:5,color:m.glow,t:1,max:1});return true;}}
+ if(k==='lurker'&&d>150&&d<420){const x=clamp(tg.x+Math.cos(a+.9)*130,35,WORLD.w-35),y=clamp(tg.y+Math.sin(a+.9)*130,35,WORLD.h-35);if(!phaseWallHit(x,y,m.r)){cast(6,()=>{areaFx(m.x,m.y,45,m.glow);m.x=x;m.y=y;enemyField(x,y,65,.9,dmg(7),kind,null,0,m);},'E');areaFx(x,y,50,m.glow);return true;}}
+ if(d<(ranged||k==='mimic'?430:190)){cast(k==='lesserDragon'?6:4.5,()=>{});if(k==='darkArcher'||k==='mimic'&&/^[MR]/.test(hero.id))warnedBolt(m,a,320,dmg(7),kind,null,0,1,12);
+ else if(k==='darkGuard'||k==='lesserDragon')enemyField(m.x,m.y,40,1.05,dmg(8),kind,null,0,m,{x:m.x+Math.cos(a)*(k==='lesserDragon'?290:185),y:m.y+Math.sin(a)*(k==='lesserDragon'?290:185)});
+ else {enemyField(tg.x,tg.y,k==='shieldling'?58:67,1,dmg(8),kind,k==='darkMage'?'slow':null,.4,m);if(k==='fallenKnight'||k==='darkKnight')enemyField(tg.x+Math.cos(a)*80,tg.y+Math.sin(a)*80,54,1.5,dmg(5),kind,null,0,m);}return true;}
+ }
+ const dir=ranged?(d>280?a:d<160?a+Math.PI:a+Math.PI/2):a;if(ranged||d>m.r+hero.r+6){const speed=Math.min(m.speed,foeSpeedCap())*m.sf*dt;m.x+=Math.cos(dir)*speed;m.y+=Math.sin(dir)*speed;}return true;}
+function necroAttack(m,phase,n,tg){const a=Math.atan2(tg.y-m.y,tg.x-m.x),x=tg.x,y=tg.y,mode=(n-1)%4;const mark=(label,skill='R')=>{m.visualAttack=skill;m.atk=1.4;m._rigAction={t:clock};m.actT=1.3;m.rest=2.7;toast(BOSS.name+' · '+label);SkillAudio.bossSound(m.kind,'warn');rings.push({x:m.x,y:m.y,r:150,t:1.15,max:1.15,color:'#be86ff'});spark(m.x,m.y,65,'#cba1ff',26,240);};
+ if(mode===0){mark('망자의 군단');const units=phase===1?['darkKnight','darkArcher']:phase===2?['darkGuard','darkMage','darkArcher']:['darkKnight','darkGuard','darkArcher','darkMage'];after(1.05,()=>{if(m.dead||!mobs.includes(m)||(m.transitionUntil||0)>clock)return;units.forEach((k,i)=>summonUnit(m,k,a+i*TAU/units.length));});m.rest=3.1;}
+ else if(mode===1){mark('영혼의 탄막','Q');for(let i=-1;i<=1;i++)warnedBolt(m,a+i*.26,300,8+phase,'voidBeam',null,0,1,14);if(phase>=2)enemyField(x,y,65,1.55,9,'voidBeam',null,0,m);}
+ else if(mode===2){mark('사령의 결계','W');for(let i=0;i<8;i++){if(i===n%8||i===(n%8+1)%8)continue;const q=i*TAU/8;enemyField(clamp(x+Math.cos(q)*150,40,WORLD.w-40),clamp(y+Math.sin(q)*150,40,WORLD.h-40),60,1.15+i*.04,9+phase,'voidBeam',i%3===0?'slow':null,.55,m);}if(phase===3)enemyField(x,y,54,1.8,10,'voidBeam',null,0,m);}
+ else{mark('심연의 심판');bossLaser(m,a-.38,{warn:1.25,dur:1.4,sweep:.42,dmg:7+phase,w:19,col:'#d6a2ff'});m.actT=2.65;m.rest=3;if(phase===3)bossLaser(m,a+Math.PI-.38,{warn:1.35,dur:1.3,sweep:.42,dmg:6,w:15,col:'#a487ff'});}}
+function bossSummonPattern(m,phase,n){const keys={treeSpirit:['shieldling','lurker'],lucifer:['fallenKnight','summoner'],archangel:['shieldling','timeAdept'],nibel:['shieldling','twinSpirit'],nemesis:['twinSpirit','mimic'],erebos:['lesserDragon','darkMage']}[m.kind];if(!keys||n%7!==2||mobs.filter(v=>!v.dead&&v.type!=='boss').length>=3)return false;const a=Math.atan2(hero.y-m.y,hero.x-m.x);toast(BOSS.name+' · 권속 소환');m.visualAttack='R';m.atk=1.15;m._rigAction={t:clock};m.actT=1.1;m.rest=2.6;areaFx(m.x,m.y,125,BOSS.theme);after(1,()=>{if(!m.dead&&mobs.includes(m)&&(m.transitionUntil||0)<=clock){summonUnit(m,keys[0],a+1.3);if(phase>=2)summonUnit(m,keys[1],a-1.3);}});return true;}
+
 const alive=()=>mobs.reduce((n,m)=>n+(m.dead?0:1),0);   // 죽은 적(같은 프레임에 처치돼 아직 안 지운 것)은 빈자리
 const ELITE_AFFIX={split:'분열',guard:'수호',frenzy:'광폭'};
 let spawnQueue=[],eliteTimes=[],spawnLog=null;
@@ -1603,7 +1632,8 @@ function spawn(o={}){
  let x=side===0?-24:side===1?WORLD.w+24:spawnRand()*WORLD.w,y=side===2?-24:side===3?WORLD.h+24:spawnRand()*WORLD.h;
  if(o.at){x=clamp(o.at.x,20,WORLD.w-20);y=clamp(o.at.y,20,WORLD.h-20);}
  const wv=wave(),roll=spawnRand(),bruteP=wv.brute,dartP=wv.dart,casterP=wv.caster;
- let type=o.type||(roll<bruteP?'brute':roll<bruteP+dartP?'dart':roll<bruteP+dartP+casterP?'caster':'grunt');
+ const pool=SPECIAL_POOLS[chapter]||[],variantKey=o.variant||(!o.type&&!o.at&&!o.elite&&!o.child&&pool.length&&spawnRand()<(chapter>=4?.42:.28)?pool[Math.floor(spawnRand()*pool.length)]:null);
+ let type=o.type||SPECIAL_MOBS[variantKey]?.[0]||(roll<bruteP?'brute':roll<bruteP+dartP?'dart':roll<bruteP+dartP+casterP?'caster':'grunt');
  if(!o.type&&type==='caster'&&mobs.filter(m=>!m.dead&&m.type==='caster').length>=wv.casterMax)type='grunt';
  const T=MOB[type]();const giant=dailyMod('giant');
  T.hp=Math.ceil(T.hp*FOE.hp*FOE_CH[chapter].hp*HARD.hp*(giant?1.2:1));
@@ -1613,6 +1643,7 @@ function spawn(o={}){
  if(type==='caster')Object.assign(m,{entered:false,fireCd:0,warn:0,side:spawnRand()<.5?-1:1});
  if(chapter===1){m.modelKey={grunt:'rootling',dart:'thornbeast',brute:'graniteguard',caster:'sporekeeper'}[type];}if(chapter===3){m.modelKey={grunt:'seraph',dart:'cherub',brute:'paladin',caster:'oracle'}[type];m.glow='#ffe8a8';m.color='#b0a7a1';}if(chapter===2){m.modelKey={grunt:"hellhound",dart:"imp",brute:"magma",caster:"witch"}[type];m.hellCd=rand(.7,1.6);m.glow="#ff7840";m.color="#682f24";}if(chapter>=4){const sets={4:['seraph','littleAngel','paladin','oracle'],5:['hellhound','littleFiend','magma','witch'],6:['seraph','haloWisp','magma','oracle'],7:['hellhound','raven','magma','haloWisp']},idx=['grunt','dart','brute','caster'].indexOf(type);m.modelKey=sets[chapter][idx];m.glow=['','','','','#fff1ae','#a89ae0','#c092ff','#ffa5bf'][chapter];}const variant=({1:{dart:'wolf',caster:'raven'},2:{dart:'littleFiend',caster:'emberBat'},3:{grunt:'littleAngel',caster:'haloWisp'}})[chapter]?.[type];
  if(variant&&!o.child&&!o.elite&&spawnRand()<.48){m.modelKey=variant;if(variant==='wolf'){m.speed*=1.12;m.dmg+=1;}if(variant==='raven'){m.type='dart';m.speed=255;m.diveCd=.35+Math.random()*.45;m.diveZ=43;m.dmg=8+Math.floor(round/2);}if(variant==='littleFiend')m.speed*=1.08;if(variant==='littleAngel'){m.speed*=1.18;m.hp=m.max=Math.ceil(m.max*.85);}}
+ if(variantKey)configureSpecial(m,variantKey,o);
  if(o.child){m.child=true;m.hp=m.max=Math.max(1,Math.ceil(m.max*.4));m.coin=1;}
  if(o.elite){const keys=Object.keys(ELITE_AFFIX),a=keys[Math.floor(spawnRand()*keys.length)];m.elite=a;m.hp=m.max=m.max*3;m.coin*=2;if(a==='guard'){m.guard=m.guardMax=Math.ceil(m.max*.4);}SkillAudio.enemy(m.modelKey||m.type,"spawn");}
  if(spawnLog)spawnLog.push({t:+(roundLength()-remaining).toFixed(3),r:round,type:m.type,key:m.modelKey,x:Math.round(x),y:Math.round(y),elite:m.elite||null,child:!!m.child,dbl:!!o.dbl});
@@ -1676,6 +1707,8 @@ function bossAI(m,dt,ax,ay,d,tg=hero,hid=false){
  m.rest-=dt;if(hid||m.rest>0)return;
  const n=m.turn=(m.turn||0)+1,x=tg.x,y=tg.y;
  if(n%5===0){SkillAudio.bossSound(k,'open');m.openUntil=clock+(k==='zeus'?1.35:1.65);m.rest=.35;toast(BOSS.name+' · 빈틈! 받는 피해 +25%');areaFx(m.x,m.y,m.r*1.6,'#b8e8ff');return;}
+ if(k==='raon'){necroAttack(m,phase,n-Math.floor(n/5),tg);return;}
+ if(bossSummonPattern(m,phase,n))return;
  if(extra){if(n%4===0||phase>=2&&n%4===3){advancedBossPattern(m,extra,phase,n,x,y,ax,ay,field);return;}extraBossAttack(m,extra,phase,n,x,y,ax,ay,d,field);return;}
  if(phase>=2&&n%3===0&&k!=='zeus'&&k!=='satan'){const a=Math.atan2(ay,ax);if(k==='hermes'||k==='stoneSpirit'){m.rollA=a;m.rollWarn=.68;m.rollDur=.6;m.rollSpd=k==='hermes'?630:470;m.rest=1.5;}else if(k==='kaiz'){bossLaser(m,a,{warn:1,dur:1.4,dmg:10,w:20});bossLaser(m,a+Math.PI/2,{warn:1,dur:1.4,dmg:10,w:20});m.actT=2.4;m.rest=2.6;}else{const kind=k==='treeSpirit'?'root':k==='succubus'?'charm':k==='archangel'?'holy':'inferno';const gap=n%6;for(let i=0;i<6;i++){if(i===gap)continue;const a=i*TAU/6;field(clamp(x+Math.cos(a)*130,50,WORLD.w-50),clamp(y+Math.sin(a)*130,50,WORLD.h-50),58,.95+i*.10,13,kind,k==='treeSpirit'?'slow':null,.45);}m.rest=1.9;}m.atk=.55;toast(BOSS.name+' · 강화 패턴');SkillAudio.enemy(m.modelKey,'attack');return;}
  if(n%4===0&&bossSignature(m,k,phase,x,y,ax,ay,d,field)){m.atk=.60;SkillAudio.enemy(m.modelKey,'attack');return;}
@@ -1765,7 +1798,7 @@ function mobStatus(m,dt){   // 둔화·점화·기절·에어본·표식·약화
 // ───────── 업데이트 ─────────
 function hellField(x,y,r,delay,dur,dmg,kind,source=null){if(hellFields.length>=36)return;hellFields.push({x,y,r,delay,dur,dmg,kind,tick:0,source});}
 function enemyField(x,y,r,delay,dmg,kind,ccKind=null,ccT=.5,source=null,end=null,noTell=false){if(hellFields.length>=48)return;if(source?.type==='boss')SkillAudio.bossSound(source.kind,'warn');hellFields.push({x,y,r,delay,initialDelay:delay,dur:.22,dmg,kind,tick:0,cc:ccKind,ccT,source,end,once:true,noTell});}
-function updateHell(dt){for(const z of hellFields){if(z.delay>0){z.delay-=dt;if(z.delay>0)continue;if(z.source?.type==='boss')SkillAudio.bossSound(z.source.kind,'impact');else SkillAudio.enemy(z.source?.modelKey||'magma','attack');if(z.bolt){if(!z.source?.dead){const b=z.bolt;enemyBolt(z.x,z.y,b.a,b.speed,b.dmg,b.kind,b.ccKind,b.ccT,z.source,b.r);}z.spent=true;z.dur=0;continue;}if(z.end){beams.push({x:z.x,y:z.y,u:z.end.x,v:z.end.y,z1:25,z2:25,w:z.r*2,color:'#bf75ff',big:true,t:.27,max:.27});}else areaFx(z.x,z.y,z.r,z.kind==='root'?'#8bd36d':chapter===3?'#ffe4a0':'#ff7b32');}z.dur-=dt;z.tick-=dt;if(z.tick<=0&&!z.spent){z.tick=.55;if(z.once)z.spent=true;const near=z.end?segNear(z.x-hero.x,z.y-hero.y,z.end.x-hero.x,z.end.y-hero.y):Math.hypot(hero.x-z.x,hero.y-z.y);if(clone&&clone.t>0){const cn=z.end?segNear(z.x-clone.x,z.y-clone.y,z.end.x-clone.x,z.end.y-clone.y):Math.hypot(clone.x-z.x,clone.y-z.y);if(cn<z.r+clone.r)decoyImpact(clone,enemyTint(z.kind));}if(hero.iframes<=0&&near<z.r+hero.r){if(!hitHero(z.dmg,z.source)&&z.cc)cc(z.cc,z.ccT,z.source);}}}hellFields=hellFields.filter(z=>z.delay>0||z.dur>0);}
+function updateHell(dt){for(const z of hellFields){if(z.source?.summonOwner&&z.source.dead){z.delay=0;z.dur=0;z.spent=true;continue;}if(z.delay>0){z.delay-=dt;if(z.delay>0)continue;if(z.source?.type==='boss')SkillAudio.bossSound(z.source.kind,'impact');else SkillAudio.enemy(z.source?.modelKey||'magma','attack');if(z.bolt){if(!z.source?.dead){const b=z.bolt;enemyBolt(z.x,z.y,b.a,b.speed,b.dmg,b.kind,b.ccKind,b.ccT,z.source,b.r);}z.spent=true;z.dur=0;continue;}if(z.end){beams.push({x:z.x,y:z.y,u:z.end.x,v:z.end.y,z1:25,z2:25,w:z.r*2,color:'#bf75ff',big:true,t:.27,max:.27});}else areaFx(z.x,z.y,z.r,z.kind==='root'?'#8bd36d':chapter===3?'#ffe4a0':'#ff7b32');}z.dur-=dt;z.tick-=dt;if(z.tick<=0&&!z.spent){z.tick=.55;if(z.once)z.spent=true;const near=z.end?segNear(z.x-hero.x,z.y-hero.y,z.end.x-hero.x,z.end.y-hero.y):Math.hypot(hero.x-z.x,hero.y-z.y);if(clone&&clone.t>0){const cn=z.end?segNear(z.x-clone.x,z.y-clone.y,z.end.x-clone.x,z.end.y-clone.y):Math.hypot(clone.x-z.x,clone.y-z.y);if(cn<z.r+clone.r)decoyImpact(clone,enemyTint(z.kind));}if(hero.iframes<=0&&near<z.r+hero.r){if(!hitHero(z.dmg,z.source)&&z.cc)cc(z.cc,z.ccT,z.source);}}}hellFields=hellFields.filter(z=>z.delay>0||z.dur>0);}
 function hellAI(m,dt,ax,ay,d,tg,hid){m.hellCd=(m.hellCd??1)-dt;
  if(m.hellWind>0){m.hellWind-=dt;if(m.hellWind<=0){SkillAudio.enemy(m.modelKey,'attack');if(m.type==='dart'){m.hellDash=.32;}else if(m.type==='brute'){hellField(m.x,m.y,105,.1,.65,13,'slam',m);m.hellCd=2.9;} }return true;}
  if(m.hellDash>0){m.hellDash-=dt;m.x+=Math.cos(m.hellAng)*560*dt;m.y+=Math.sin(m.hellAng)*560*dt;m.x=clamp(m.x,m.r,WORLD.w-m.r);m.y=clamp(m.y,m.r,WORLD.h-m.r);m.atk=.15;if(m.hellDash<=0)m.hellCd=2.3;return true;}
@@ -1862,6 +1895,7 @@ function update(dt){
  const hid=heroHidden();
  if(!worldPaused)for(const m of mobs){
   if(m.dead)continue;
+  if(m.summonOwner?.dead){m.dead=true;continue;}
   const mx=m.x,my=m.y;
   m.flash-=dt;m.wob+=dt*8;m.atk=Math.max(0,m.atk-dt);
   if(!isZer()){mobStatus(m,dt);if(m.dead)continue}else if(m.stunT>0)m.stunT-=dt;   // M01은 mobStatus를 안 거치므로 아이템 기절만 직접 감소
@@ -1870,9 +1904,10 @@ function update(dt){
   const tg=decoy||(hid?heroSeen:hero),targetHidden=hid&&!decoy;
   const cx=tg.x-m.x,cy=tg.y-m.y,cd=Math.hypot(cx,cy)||1;   // 접촉은 항상 실제 영웅 위치(기존처럼 이동 전 위치 기준)   // 쫓는 점과 접촉 판정은 분리
   const ax=tg.x-m.x,ay=tg.y-m.y,d=Math.hypot(ax,ay)||1;
-  m.sf=m.slowT>0?1-m.slowK:1;
+  m.sf=(m.slowT>0?1-m.slowK:1)*((m.speedAuraUntil||0)>clock?1.25:1);
   if(held){}
   else if(m.treasure){treasureAI(m,dt,ax,ay,d);}
+  else if(m.specialRole&&specialistAI(m,dt,tg,targetHidden)){}
   else if(m.modelKey==="raven"){ravenAI(m,dt,tg,targetHidden);}
   else if(m.type!=="boss"&&themedMobAI(m,dt,d,tg,targetHidden)){}
   else if(chapter===2&&m.type!=="boss"&&hellAI(m,dt,ax,ay,d,tg,targetHidden)){}
@@ -1893,7 +1928,7 @@ function update(dt){
   m.ang=m.modelKey==='raven'&&m.diveT>0?m.diveA:Math.atan2(ay,ax);
   m.contactCd=Math.max(0,(m.contactCd||0)-dt);if(m.spawnT>0)m.spawnT-=dt;
   if(m.elite==='frenzy'){const e=dt*.67;for(const k of ['specialCd','hellCd','earthCd','fireCd'])if(m[k]!=null)m[k]-=e;if(m.diveCd)m.diveCd=Math.max(0,m.diveCd-e);}   // 광폭: 공격 대기 시간이 약 0.6배
-  if(cd<m.r+hero.r+8&&!held&&!targetHidden&&m.type!=='boss'&&m.modelKey!=='raven'&&m.contactCd<=0){
+  if(cd<m.r+hero.r+8&&!held&&!targetHidden&&m.type!=='boss'&&m.modelKey!=='raven'&&!m.roleWind&&m.contactCd<=0){
    const col=chapter===1?'stone':chapter===2?'inferno':'holy';m.contactCd=m.type==='brute'?1.75:1.28;m.atk=.42;if(m.elite==='frenzy')m.contactCd*=.6;
    const dx=cx/cd,dy=cy/cd;enemyField(m.x+dx*(m.r+8),m.y+dy*(m.r+8),(m.type==='brute'?48:32)*1.2,FOE.tell,m.weakT>0?Math.ceil(m.dmg/2):m.dmg,col,null,.5,m,null,false);
    m.kx-=dx*110;m.ky-=dy*110;
@@ -3197,7 +3232,7 @@ const Mesh3D=(()=>{
  function dragonPose(key,o){const sky=key==='judicator',y=sky?.85:.62,t=clock,cast=o.active?Math.sin(Math.PI*clamp(o.progress||0,0,1)):0,step=o.walk||0,phase=o.phase||0,piv=[[0,0,0],[0,y+.18,.42],[0,y+.58,.78],[0,y-.05,-.48],[-.22,y+.12,.12],[.22,y+.12,.12],[-.26,y-.06,-.35],[-.26,y-.06,.35],[.26,y-.06,-.35],[.26,y-.06,.35]],out=[];
  for(let i=0;i<17;i++){const p=piv[i]||[0,0,0];let a=0,b=0,c=0;if(i===1)a=-.16*cast+.04*Math.sin(t*2);if(i===2)a=.30*cast;if(i===3)b=.18*Math.sin(t*2.1)+.12*cast;if(i===4||i===5)c=(i===4?-1:1)*(.15+(sky?.24:.11)*Math.sin(t*(sky?5:3))+.22*cast);if(i>=6&&i<=9)a=.22*step*Math.sin(phase+(i%2)*Math.PI+(i>=8?Math.PI:0));const q=[Math.sin(a/2),Math.sin(b/2),Math.sin(c/2),Math.cos(a/2)*Math.cos(b/2)*Math.cos(c/2)];let m=mul(trs({translation:p}),mul(trs({rotation:q}),trs({translation:p.map(v=>-v)})));if(i===2)m=mul(out[1],m);out.push(m);}return new Float32Array(out.flat());}
  async function load(key){if(models.has(key))return true;if(failed.has(key))return false;if(pending.has(key))return pending.get(key);const task=(async()=>{try{
-  if(['doomknight','judicator','erebos'].includes(key)){models.set(key,buildDragon(key));return true;}const data=from64(MODEL_DATA[key]||MODEL_DATA[NEW_BOSS_META[key]?.model]),dv=new DataView(data),jl=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(new Uint8Array(data,20,jl))),base=20+jl+8;
+  if(['doomknight','judicator','erebos'].includes(key)){models.set(key,buildDragon(key));return true;}const data=from64(MODEL_DATA[key]||MODEL_DATA[NEW_BOSS_META[key]?.model]||MODEL_DATA[({grunt:'rootling',dart:'thornbeast',brute:'graniteguard',caster:'sporekeeper'})[SPECIAL_MOBS[key]?.[0]]]),dv=new DataView(data),jl=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(new Uint8Array(data,20,jl))),base=20+jl+8;
   const sizes={5120:1,5121:1,5122:2,5123:2,5125:4,5126:4},counts={SCALAR:1,VEC2:2,VEC3:3,VEC4:4};
   function acc(i){const a=j.accessors[i],b=j.bufferViews[a.bufferView],n=counts[a.type],size=sizes[a.componentType],stride=b.byteStride||n*size,off=base+(b.byteOffset||0)+(a.byteOffset||0),out=a.type==='SCALAR'?new Uint32Array(a.count):new Float32Array(a.count*n);const get={5120:'getInt8',5121:'getUint8',5122:'getInt16',5123:'getUint16',5125:'getUint32',5126:'getFloat32'}[a.componentType];for(let r=0;r<a.count;r++)for(let k=0;k<n;k++){let v=dv[get](off+r*stride+k*size,true);if(a.normalized&&a.componentType!==5126){const den={5120:127,5121:255,5122:32767,5123:65535,5125:4294967295}[a.componentType];v=Math.max(-1,v/den);}out[r*n+k]=v;}return out;}
   const texs=await Promise.all((j.images||[]).map(async im=>{const b=j.bufferViews[im.bufferView],blob=new Blob([new Uint8Array(data,base+(b.byteOffset||0),b.byteLength)],{type:im.mimeType}),url=URL.createObjectURL(blob);try{const pic=new Image();await new Promise((yes,no)=>{pic.onload=yes;pic.onerror=no;pic.src=url;});const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pic);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t;}finally{URL.revokeObjectURL(url)}}));
