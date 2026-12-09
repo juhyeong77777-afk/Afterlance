@@ -1,7 +1,7 @@
 // Netherion 오프라인 캐시
 // - 게임 데이터(data/, 아이콘): 처음 받은 뒤 캐시에서 (용량이 커서)
 // - 나머지(index.html, online.js, config.js 등): 항상 네트워크 먼저, 안 되면 캐시 → 업데이트가 바로 반영된다
-const VERSION = 'netherion-v1-5';
+const VERSION = 'netherion-v1-6';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
